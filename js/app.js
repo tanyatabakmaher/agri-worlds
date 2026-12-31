@@ -9,7 +9,7 @@
     lost: 'המצלמה נכבתה, אז העולם עבר לרקע מאויר.',
     unknown: 'המצלמה לא נפתחה, אז העולם עבר לרקע מאויר.'
   };
-  let current = null, depth = 0, scroll = 0, steps = 0;
+  let current = null, hint = '', hintTimer = 0, depth = 0, scroll = 0, steps = 0, mode = '', motion;
 
   $('worlds').append(...WORLDS.map(w => {
     const li = document.createElement('li'), b = document.createElement('button'), art = document.createElement('span'), img = new Image(), text = document.createElement('span'), name = document.createElement('strong'), about = document.createElement('span');
@@ -36,6 +36,7 @@
     show('intro'); window.scrollTo(0, 0);
     if (remember('pushState', 'intro')) depth = 1;
     $('intro-name').focus({ preventScroll: true });
+    AR.load();                                   // מתחילים להוריד את המנוע בזמן שקוראים
   }
 
   function enter() {
@@ -43,46 +44,69 @@
     $('world').style.setProperty('--color', w.color);
     $('backdrop').src = w.backdrop; $('world-name').textContent = w.name;
     show('world'); remember('replaceState', 'world');
-    Overlay.start(w);
+    Overlay.start(w, () => say('הגעתם לתחנה. התוכן שלה בקרוב', 2600));
     $('world-name').focus({ preventScroll: true });
     startWalking(w);
   }
 
+  /* שורת ההנחיה מתחת לשם העולם. עם זמן, חוזרים אחריו להנחיה הקבועה */
+  function say(text, time) {
+    clearTimeout(hintTimer);
+    if (!time) hint = text;
+    $('walk').textContent = text; $('walk').hidden = !text;
+    if (time) hintTimer = setTimeout(() => say(hint), time);
+  }
+
   /* קודם אישור התנועה ורק אחריו המצלמה, כי אייפון מבקש אותו רק מיד אחרי לחיצה */
   async function startWalking(w) {
-    steps = 0; $('walk').hidden = true;
+    steps = 0; motion = undefined; say('');
     const asks = typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission;
     const sensor = Steps.start(n => {
       steps += n; Overlay.advance(n);
-      $('walk').textContent = steps + ' צעדים';
+      if (mode === 'screen') say(steps + ' צעדים');
     });
-    sensor.then(works => {
-      if (current !== w || steps) return;
-      $('walk').textContent = works ? 'התחילו ללכת, השביל יתקדם אתכם' : 'גררו את השביל למטה כדי להתקדם';
-      $('walk').hidden = false;
-    });
+    sensor.then(works => { motion = works; if (current === w && mode === 'screen' && !steps) guide(); });
     if (asks) { await Promise.race([sensor, granted()]); if (current !== w) return; }
     openCamera();
   }
   const granted = () => new Promise(done => addEventListener('devicemotion', done, { once: true }));
+  const guide = () => say(motion ? 'התחילו ללכת, השביל יתקדם אתכם' : 'גררו את השביל למטה כדי להתקדם');
 
+  /* מנסים קודם AR. אם הטלפון לא מתאים, פותחים מצלמה רגילה והשביל מתקדם לפי הצעדים */
   async function openCamera() {
+    const w = current;
+    mode = '';
     $('notice').hidden = true; $('opening').hidden = false; $('retry').disabled = true;
-    const result = await Camera.open(() => fallback('lost'));
-    if (result === 'cancelled') return;
+    let result = await AR.open(follow, () => fallback('lost'));
+    if (result === 'cancelled' || current !== w) return;
+    if (result === 'open') { mode = 'ar'; $('opening').hidden = true; $('again').hidden = false; $('world').classList.add('live'); return; }
+    if (result === 'no-ar') result = await Camera.open(() => fallback('lost'));
+    if (result === 'cancelled' || current !== w) return;
     $('opening').hidden = true;
-    if (result === 'open') $('world').classList.add('live');
+    if (result === 'open') { mode = 'screen'; $('world').classList.add('live'); if (!steps) guide(); }
     else fallback(result);
+  }
+
+  /* מיקום הטלפון ממנוע ה-AR, בכל תמונה */
+  let steady = false;
+  function follow(pose) {
+    Overlay.setPose(pose);
+    if (mode === 'ar' && pose.steady === steady && hint) return;
+    steady = pose.steady;
+    say(steady ? 'השביל על הרצפה. לכו לאורכו לאט' : 'כוונו את הטלפון לרצפה והזיזו אותו לאט');
   }
   function fallback(why) {
     $('world').classList.remove('live');
+    AR.close(); Overlay.setPose(null);
+    mode = 'screen'; $('again').hidden = true;
+    if (!steps) guide();
     $('opening').hidden = true;
     $('notice-text').textContent = MESSAGES[why] || MESSAGES.unknown;
     $('notice').hidden = false; $('retry').disabled = false;
   }
 
   function home() {
-    Camera.close(); Steps.stop(); Overlay.stop();
+    AR.close(); Camera.close(); Steps.stop(); Overlay.stop(); say(''); mode = ''; $('again').hidden = true;
     $('world').classList.remove('live');
     const from = current; current = null; depth = 0;
     show('home');
@@ -97,6 +121,7 @@
 
   $('enter').onclick = enter;
   $('retry').onclick = openCamera;
+  $('again').onclick = () => { AR.recenter(); Overlay.restart(); };
   // גרירה למטה מקדמת על השביל, גם בלי חיישן תנועה
   let finger = null;
   $('world').addEventListener('pointerdown', e => { finger = e.clientY; });
