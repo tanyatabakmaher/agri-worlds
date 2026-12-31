@@ -12,15 +12,15 @@ const Trail = (() => {
     shuffle: .4,     // צעד קצר, כשהולכים לאט ומסתכלים בטלפון. לפיו בודקים אם המנוע מודד פחות מדי
     height: 1.3,     // גובה הטלפון מעל הרצפה בהליכה
     fix: 1.8,        // אם המנוע מודד פחות מהצעדים, בכמה לכל היותר מתקנים אותו
-    ahead: 3.2,      // כמה שביל רואים לפנינו
-    behind: 2.5,     // כמה נשאר מאחור
-    first: 1.5,      // מרחק הפיצול הראשון
-    gap: 2.4,        // מרחק בין פיצולים
-    arm: 1.7,        // אורך השביל הצדדי לפני שבוחרים בו
-    angle: .85,      // כמה הוא פונה הצידה (רדיאנים)
-    station: 1.1     // מרחק התחנה אחרי הפיצול
+    ahead: 4.6,      // כמה שביל רואים לפנינו
+    behind: 2,       // כמה נשאר מאחור
+    first: 2.2,      // מרחק הפיצול הראשון
+    gap: 3.6,        // מרחק בין פיצולים
+    arm: 2.8,        // אורך השביל הצדדי לפני שבוחרים בו
+    angle: .8,       // כמה הוא פונה הצידה (רדיאנים)
+    station: 1.7     // מרחק התחנה אחרי הפיצול
   };
-  const TOTAL = 6, DS = .05;                         // מספר התחנות, והמרחק בין נקודות השביל
+  const TOTAL = 6, DS = .05, NEAR = 1.7;             // מספר התחנות, המרחק בין נקודות השביל, וממתי אפשר לפנות בפיצול
   const SIDES = [[1], [-1], [1, -1], [-1], [1], [1, -1]];
   const LENS = 1 / Math.tan(.66);                    // זווית המצלמה, בלי AR
   const EYE = TUNE.height;
@@ -28,21 +28,22 @@ const Trail = (() => {
   const view = { position: { x: 0, y: EYE, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 }, lens: null, yaw: 0 };
   let device = null, before = null, turned = 0, arrived = { x: 0, z: 0 }, gain = 1, marks = [], sink = 0;
   let heading = 0, tilt = null, owed = 0;
-  let walker, anchor, frac, first, theta, aim, reach, active, phase, trace, forks, loose, nextFork, made, lean, stations = [], edges = [];
+  let walker, anchor, frac, first, theta, skin, aim, reach, active, phase, trace, forks, loose, nextFork, made, lean, stations = [], edges = [];
 
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   const mix = (a, b, t) => a + (b - a) * t;
   const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
   const dir = a => ({ x: -Math.sin(a), z: -Math.cos(a) });
-  const wander = s => ease(s / 1.5) * (.24 * Math.sin(s * 1.1 + phase) + .12 * Math.sin(s * 2.3 + phase * 2));   // פיתולים קלים
-  const point = (p, a, i, alpha) => { const d = dir(a); return { x: p.x, z: p.z, tx: d.x, tz: d.z, u: i * DS, a: alpha }; };
+  const wander = s => ease(s / 1.5) * (.16 * Math.sin(s * 1.1 + phase) + .05 * Math.sin(s * 2.3 + phase * 2));   // פיתולים קלים
+  const point = (p, a, i, alpha, skin = 1) => { const d = dir(a); return { x: p.x, z: p.z, tx: d.x, tz: d.z, u: i * DS, a: alpha, skin }; };
+  const bare = k => ease((k * DS - .6) / .6);         // בתחילת שביל צדדי אין דוגמה, כי שם הוא עוד חופף לראשי
   const forward = (p, a) => ({ x: p.x - Math.sin(a) * DS, z: p.z - Math.cos(a) * DS });
 
   function load(world) {
     phase = WORLDS.indexOf(world) * 1.7;
     device = before = tilt = null; turned = heading = owed = sink = 0; gain = 1; marks = []; arrived = { x: 0, z: 0 };
     walker = { x: 0, z: 0 }; anchor = { x: 0, z: 0 }; frac = 0; first = 0; aim = 0; active = 0; lean = 0;
-    reach = .8; theta = Array(16).fill(0); trace = []; forks = []; loose = []; nextFork = Math.round(TUNE.first / DS); made = WORLDS.indexOf(world);
+    reach = .8; theta = Array(16).fill(0); skin = Array(16).fill(1); trace = []; forks = []; loose = []; nextFork = Math.round(TUNE.first / DS); made = WORLDS.indexOf(world);
     stations = Array.from({ length: TOTAL }, (_, i) => ({ id: String(i + 1), visited: false, inside: false, on: null, i: 0, x: 0, z: 0, alpha: 0 }));
     view.yaw = 0; view.lens = null;
     build(); aimCamera();
@@ -56,32 +57,35 @@ const Trail = (() => {
     const along = dx * d.x + dz * d.z;
     if (along > 0) { frac += along; dx -= along * d.x; dz -= along * d.z; }
     // סטינו הצידה? השביל מתקרב אלינו לאט, ורק תוך כדי הליכה
-    const off = Math.hypot(dx, dz), slide = 1 - Math.exp(-moved * 2 - (off > .7 ? dt * 1.5 : 0));
+    const off = Math.hypot(dx, dz), slide = 1 - Math.exp(-moved * 4 - (off > .7 ? dt * 1.5 : 0));
     anchor.x += dx * slide; anchor.z += dz * slide;
     while (frac >= DS && theta.length > 2) {
-      trace.push(point(anchor, theta[0], first, 1));
-      anchor = forward(anchor, theta[0]); theta.shift(); first++; frac -= DS; reach -= DS;
+      trace.push(point(anchor, theta[0], first, 1, skin[0]));
+      anchor = forward(anchor, theta[0]); theta.shift(); skin.shift(); first++; frac -= DS; reach -= DS;
     }
     frac = Math.min(frac, DS);
     while (trace.length > TUNE.behind / DS) trace.shift();
 
-    const fork = forks[0], near = fork && (fork.i - first) * DS < 1.35;
+    const fork = forks[0], near = fork && (fork.i - first) * DS < NEAR;
     const turnedTo = near ? choose(fork, dt) : null;
 
     // הכיוון: בהליכה השביל נוטה אלינו כל הזמן, ובעמידה רק כשהסתובבנו ממש
     const err = wrap(heading - aim), spun = Math.abs(err) > .35;
-    if (turnedTo !== 'waiting') aim += err * (1 - Math.exp(-moved * 2.8 - (spun ? dt * 3.5 : 0)));
+    if (turnedTo !== 'waiting') aim += err * (1 - Math.exp(-moved * 5 - (spun ? dt * 3.5 : 0)));
     active = mix(active, Math.min(1, moved / (dt || 1) / .35 + (spun ? 1 : 0)), 1 - Math.exp(-dt * 7));
     if (turnedTo !== 'waiting') for (let k = 0; k < theta.length; k++) {
       const goal = aim + wander((first + k) * DS);
-      theta[k] += (goal - theta[k]) * (1 - Math.exp(-dt * active * (1.6 + 4.4 * Math.min(1, k * DS / 1.2))));
+      theta[k] += (goal - theta[k]) * (1 - Math.exp(-dt * active * (2.4 + 4 * Math.min(1, k * DS / 1.2))));
     }
     reach = Math.min(TUNE.ahead, reach + dt * 1.8);
-    while (theta.length < reach / DS) { const last = theta[theta.length - 1]; theta.push(last + (aim + wander((first + theta.length) * DS) - last) * .2); }
+    while (theta.length < reach / DS) { const last = theta[theta.length - 1]; theta.push(last + (aim + wander((first + theta.length) * DS) - last) * .2); skin.push(1); }
     if (first + theta.length > nextFork + 4) split();
+    const soft = 1 - Math.exp(-dt * 3);
+    skin = skin.map(v => mix(v, 1, soft)); for (const p of trace) p.skin = mix(p.skin, 1, soft);
+    for (const l of loose) l.points.forEach((p, k) => { p.skin = mix(p.skin, bare(k), soft); });
     for (const f of forks) for (const a of f.arms) a.length = Math.min(TUNE.arm, a.length + dt * 1.8);
     for (const l of loose) {
-      if (Math.hypot(l.points[0].x - walker.x, l.points[0].z - walker.z) > 1.1 || (l.age += dt) > 9) l.alpha -= dt * .9;
+      if (Math.hypot(l.points[0].x - walker.x, l.points[0].z - walker.z) > 1.4 || (l.age += dt) > 9) l.alpha -= dt * .9;
     }
     for (const l of loose.filter(l => l.alpha <= 0)) if (l.station) free(l.station);
     loose = loose.filter(l => l.alpha > 0);
@@ -106,14 +110,14 @@ const Trail = (() => {
   /* נקודות השביל הראשי שלפנינו */
   function mainPoints() {
     const out = []; let p = anchor;
-    theta.forEach((a, k) => { out.push(point(p, a, first + k, Math.min(1, (theta.length - 1 - k) * DS / .7))); p = forward(p, a); });
+    theta.forEach((a, k) => { out.push(point(p, a, first + k, Math.min(1, (theta.length - 1 - k) * DS / 1), skin[k])); p = forward(p, a); });
     return out;
   }
   function armPoints(fork, arm, main) {
     const from = main[fork.i - first], base = theta[fork.i - first], n = Math.floor(arm.length / DS), out = [];
     if (!from) return out;
     let p = from;
-    for (let k = 0; k < n; k++) { const a = armAngle(arm.side, base, fork.i, k); out.push(point(p, a, fork.i + k, Math.min(1, (n - 1 - k) * DS / .6) * from.a)); p = forward(p, a); }
+    for (let k = 0; k < n; k++) { const a = armAngle(arm.side, base, fork.i, k); out.push(point(p, a, fork.i + k, Math.min(1, (n - 1 - k) * DS / .9) * from.a, bare(k))); p = forward(p, a); }
     return out;
   }
   function settle(points, station) {
@@ -140,8 +144,8 @@ const Trail = (() => {
     for (const s of stations) if (s.on === 'main' && s.i > fork.i) { if (s.i - fork.i < TUNE.gap / DS) fork.left = s; else free(s); }
     for (const f of forks) for (const a of f.arms) if (a !== arm) settle(armPoints(f, a, main), a.station);
     settle(main.slice(at), fork.left);
-    theta.length = at;
-    for (let k = 0; k < n; k++) theta.push(armAngle(arm.side, base, fork.i, k));
+    theta.length = skin.length = at;
+    for (let k = 0; k < n; k++) { theta.push(armAngle(arm.side, base, fork.i, k)); skin.push(bare(k)); }
     aim = base - wander(fork.i * DS) + arm.side * TUNE.angle;
     reach = theta.length * DS;
     if (arm.station) { arm.station.on = 'main'; arm.station.i = fork.i + Math.round(TUNE.station / DS); }
@@ -169,7 +173,7 @@ const Trail = (() => {
   /* מקום על קטע, לפי המרחק מתחילת הדרך */
   function at(edge, u) {
     const p = edge.points, x = Math.min(Math.max((u - edge.from) / DS, 0), p.length - 1.001), i = Math.floor(x), f = x - i, a = p[i], b = p[i + 1];
-    return { x: mix(a.x, b.x, f), z: mix(a.z, b.z, f), tx: mix(a.tx, b.tx, f), tz: mix(a.tz, b.tz, f), u, a: mix(a.a, b.a, f) };
+    return { x: mix(a.x, b.x, f), z: mix(a.z, b.z, f), tx: mix(a.tx, b.tx, f), tz: mix(a.tz, b.tz, f), u, a: mix(a.a, b.a, f), skin: mix(a.skin, b.skin, f) };
   }
 
   /* ---------- תנועה עם AR ---------- */
@@ -280,7 +284,7 @@ const Trail = (() => {
       else if (d < .4 && !s.inside) { s.inside = s.visited = true; reached = s; }
     }
     const fork = forks[0];
-    return { reached, fork: !!fork && (fork.i - first) * DS < 1.35, visited: stations.filter(s => s.visited).length, total: TOTAL };
+    return { reached, fork: !!fork && (fork.i - first) * DS < NEAR, visited: stations.filter(s => s.visited).length, total: TOTAL };
   }
 
   return { load, view, lens, at, update, useDevice, step, turn, lift, drag, check, get edges() { return edges; }, get stations() { return stations; }, get walker() { return walker; } };
