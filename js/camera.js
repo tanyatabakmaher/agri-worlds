@@ -5,8 +5,7 @@ const Camera = (() => {
   let stream = null, lost = null;
   let ticket = 0;            // כל פתיחה או כיבוי מבטלים בקשה קודמת שעוד ממתינה
 
-  const stop = MediaStreamTrack.prototype.stop;      // המקורית. למנוע ה-AR אסור לכבות את המצלמה שלנו
-  const release = s => s && s.getTracks().forEach(t => { t.onended = null; stop.call(t); });
+  const release = s => s && s.getTracks().forEach(t => { t.onended = null; t.stop(); });
   const pause = ms => new Promise(done => setTimeout(done, ms));
 
   function reason(err) {
@@ -41,7 +40,6 @@ const Camera = (() => {
     if (!fresh) return why;
     stream = fresh; lost = onLost;
     for (const t of stream.getTracks()) {
-      t.stop = () => {};
       t.onended = () => { Log.add('camera: ended'); close(); onLost(); };
     }
     const size = stream.getVideoTracks()[0]?.getSettings?.() || {};
