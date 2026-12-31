@@ -115,6 +115,10 @@ body[data-screen=world]{overflow:hidden}
 #card-scene svg{display:block;width:100%;max-width:400px;margin:auto;stroke:none;font-family:Assistant,Arial,sans-serif;overflow:visible}
 #card-scene [data-kind]{cursor:pointer}
 #card #card-note{font-size:15px;font-weight:700;text-align:center;text-wrap:balance;padding:10px 10px 0}
+#card-more{list-style:disc;margin:4px 0 0;padding-inline-start:20px;font-size:17px;line-height:1.5}
+#card-more li{margin-bottom:6px;text-wrap:pretty}
+#card-more li::marker{color:var(--color)}
+#card #card-src{margin-top:14px;padding-top:10px;border-top:1px solid #17352c26;font-size:14.5px}
 #card .tip{font-size:14.5px;text-align:center;margin-top:10px}
 @keyframes rise{from{transform:translateY(60px);opacity:0}}
 @media(min-width:640px){#card{align-items:center}#card article{border-radius:28px}}

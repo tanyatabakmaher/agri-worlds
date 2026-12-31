@@ -102,6 +102,9 @@ const Card = (() => {
     now = kind;
     $('card-art').src = src(kind); $('card-name').textContent = names.get(kind);
     $('card-what').textContent = card.what; $('card-why').textContent = card.why; $('card-big').textContent = card.big;
+    $('card-more').replaceChildren(...(card.more || []).map(t => Object.assign(document.createElement('li'), { textContent: t })));
+    $('card-more').hidden = $('card-more-title').hidden = !card.more;
+    $('card-src').textContent = 'מקור: ' + card.src;
     $('card-title').textContent = scene.title; $('card-scene').innerHTML = draw(scene);
     $('card-note').textContent = scene.note || ''; $('card-note').hidden = !scene.note;
     $('card-body').scrollTop = 0;
