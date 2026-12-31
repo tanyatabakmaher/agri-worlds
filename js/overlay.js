@@ -8,8 +8,8 @@ const Overlay = (() => {
   const ctx = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const TAU = Math.PI * 2;
-  const HALF = .27, GRAIN = .25;          // חצי רוחב השביל, וקצב הדוגמאות לאורכו
-  const RANGE = 12, DETAIL = 8.5;         // עד איזה מרחק רואים שביל, ועד איזה מרחק מציירים פרטים
+  const HALF = .12, GRAIN = .56;          // חצי רוחב השביל, וקצב הדוגמאות לאורכו
+  const RANGE = 7, DETAIL = 5;          // עד איזה מרחק רואים שביל, ועד איזה מרחק מציירים פרטים
 
   let layer = null, W = 0, H = 0, dpr = 1, frame = 0, last = 0, time = 0;
   let runs = [], pathImage = null, pathPen = null, painted = '', bits = [], sprites = {}, buttons = [];
@@ -53,7 +53,7 @@ const Overlay = (() => {
     const left = project(p.x + p.tz * HALF, 0, p.z - p.tx * HALF), right = project(p.x - p.tz * HALF, 0, p.z + p.tx * HALF);
     if (!left || !right) return null;
     const w = HALF * mid.scale, side = right.x < left.x ? -1 : 1;
-    return { x: mid.x, y: mid.y, w, nx: side * (right.x - left.x) / 2 / w, ny: side * (right.y - left.y) / 2 / w, u: p.u * GRAIN, depth: mid.depth, t: Math.min(1, Math.max(0, -p.z / 20)), fade: Math.min(1, (RANGE - mid.depth) / 3.5) };
+    return { x: mid.x, y: mid.y, w, nx: side * (right.x - left.x) / 2 / w, ny: side * (right.y - left.y) / 2 / w, u: p.u * GRAIN, depth: mid.depth, t: Math.min(1, Math.max(0, -p.z / 2.8)), fade: Math.min(1, (RANGE - mid.depth) / 2) };
   }
   function buildRuns() {
     runs = [];
@@ -61,7 +61,7 @@ const Overlay = (() => {
       let run = null;
       edge.points.forEach((p, i) => {
         const far = Math.hypot(p.x - Trail.view.position.x, p.z - Trail.view.position.z);
-        if (far > 5 && i % 3 && i < edge.points.length - 1) return;        // רחוק מספיקות פחות נקודות
+        if (far > 2.5 && i % 2 && i < edge.points.length - 1) return;        // רחוק מספיקות פחות נקודות
         const g = ground(p);
         if (!g) { run = null; return; }
         // בתוך קטע אחד הצדדים לא מתחלפים, גם כשהשביל פונה לעברנו
@@ -109,7 +109,7 @@ const Overlay = (() => {
     for (const edge of Trail.edges) for (let k = 0; k * d <= edge.length; k++) {
       const p = Trail.at(edge, k * d);
       const far = Math.hypot(p.x - c.x, p.z - c.z);
-      if (far > DETAIL || (far > 5 && gap < 1 && k % 2)) continue;
+      if (far > DETAIL || (far > 2.5 && gap < 1 && k % 2)) continue;
       const g = ground(p);
       if (g && g.w > 2 && g.x > -g.w * 2 && g.x < W + g.w * 2 && g.y > -g.w * 2 && g.y < H + g.w * 2) shapes.push([g, k + edge.index * 1000, Math.min(1, (DETAIL - far) / 2)]);
     }
@@ -310,9 +310,9 @@ const Overlay = (() => {
   function drawFlow() {
     const blood = layer.path === 'vessel', c = Trail.view.position;
     for (const edge of Trail.edges) {
-      const n = Math.ceil(edge.length / (blood ? .55 : .9));
+      const n = Math.ceil(edge.length / (blood ? .28 : .45));
       for (let i = 0; i < n; i++) {
-        const q = Trail.at(edge, (i / n * edge.length + time * .45) % edge.length);
+        const q = Trail.at(edge, (i / n * edge.length + time * .22) % edge.length);
         if (Math.hypot(q.x - c.x, q.z - c.z) > DETAIL) continue;
         const p = ground(q);
         if (!p) continue;
@@ -344,13 +344,13 @@ const Overlay = (() => {
   }
   function placeStations() {
     for (const { s, el } of buttons) {
-      const p = project(s.x, .12, s.z), seen = p && p.depth < RANGE + 2 && p.x > -50 && p.x < W + 50 && p.y > -50 && p.y < H + 50;
+      const p = project(s.x, .09, s.z), seen = p && p.depth < RANGE && p.x > -50 && p.x < W + 50 && p.y > -50 && p.y < H + 50;
       el.style.visibility = seen ? '' : 'hidden';
       if (!seen) continue;
       el.style.transform = `translate(${p.x}px,${p.y}px)`;
       el.style.zIndex = Math.round(100 - p.depth * 5);
-      el.style.setProperty('--size', Math.min(84, Math.max(15, p.scale * .26)) + 'px');
-      el.style.opacity = Math.min(1, (RANGE + 2 - p.depth) / 3);
+      el.style.setProperty('--size', Math.min(96, Math.max(18, p.scale * .17)) + 'px');
+      el.style.opacity = Math.min(1, (RANGE - p.depth) / 2);
       el.classList.toggle('visited', s.visited);
     }
   }
@@ -374,7 +374,8 @@ const Overlay = (() => {
       if (b) { b.el.classList.add('visited'); say(b); }
       try { navigator.vibrate?.(60); } catch {}
     }
-    news?.(status);
+    status.seen = runs.some(run => run.some(p => p.x > 0 && p.x < W && p.y > 0 && p.y < H));
+    news?.(status, dt);
     ctx.clearRect(0, 0, W, H);
     ctx.globalAlpha = .93 + .07 * Math.sin(time * 1.6);
     ctx.drawImage(pathImage, 0, 0, W, H);

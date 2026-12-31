@@ -1,10 +1,10 @@
 /* זיהוי צעדים מחיישן התנועה. הנתונים נקראים בטלפון בלבד ולא נשמרים. */
 const Steps = (() => {
   const APPLE = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
-  const RISE = .35, FIRST = .55, FALL = -.1;  // כמה התאוצה עולה ויורדת בצעד (מטר לשנייה בריבוע). הצעד הראשון צריך להיות ברור
-  const MIN_GAP = 260, MAX_GAP = 1500;    // זמן סביר בין שני צעדים (אלפיות שנייה)
+  const RISE = .32, FIRST = .4, FALL = -.12;  // כמה התאוצה עולה ויורדת בצעד (מטר לשנייה בריבוע)
+  const MIN_GAP = 300, MAX_GAP = 1300;    // זמן סביר בין שני צעדים (אלפיות שנייה)
   let onStep = null, onTurn = null, onReady = null, ticket = 0;
-  let fast = null, slow = null, before = 0, armed = true, lastPeak = -1e9;
+  let fast = null, slow = null, before = 0, armed = true, lastPeak = -1e9, waiting = false;
 
   function read(e) {
     const a = e.accelerationIncludingGravity;
@@ -26,7 +26,9 @@ const Steps = (() => {
     const walking = now - lastPeak < MAX_GAP;
     if (!armed || wave < (walking ? RISE : FIRST) || now - lastPeak < MIN_GAP) return;
     armed = false; lastPeak = now;
-    onStep(1);
+    // תנודה אחת יכולה להיות סתם תנועת יד. סופרים רק כשבאה אחריה עוד אחת, ואז סופרים את שתיהן
+    if (!walking) { waiting = true; return; }
+    onStep(waiting ? 2 : 1); waiting = false;
   }
 
   /* חייבת להיקרא מתוך לחיצה, כי אייפון מבקש אישור. מחזירה true אם החיישן פועל. */
@@ -49,7 +51,7 @@ const Steps = (() => {
     ticket++;
     removeEventListener('devicemotion', read);
     onStep = onTurn = onReady = fast = slow = null;
-    armed = true; lastPeak = -1e9;
+    armed = true; waiting = false; lastPeak = -1e9;
   }
   return { start, stop };
 })();

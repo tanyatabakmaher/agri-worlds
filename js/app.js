@@ -44,7 +44,7 @@
     $('world').style.setProperty('--color', w.color);
     $('backdrop').src = w.backdrop; $('world-name').textContent = w.name;
     show('world'); remember('replaceState', 'world');
-    lastFork = false;
+    lastFork = false; unseen = told = 0;
     Overlay.start(w, news);
     $('world-name').focus({ preventScroll: true });
     startWalking(w);
@@ -63,7 +63,7 @@
     steps = 0; motion = undefined; say('');
     const asks = typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission;
     const sensor = Steps.start(n => {
-      steps += n; Trail.step(n); Overlay.refresh();
+      steps += n; motion = true; Trail.step(n); Overlay.refresh();
       if (mode === 'screen') guide();
     }, angle => { Trail.turn(angle); });
     sensor.then(works => { motion = works; if (current === w && mode === 'screen' && !steps) guide(); });
@@ -74,12 +74,19 @@
   const guide = () => say(!motion ? 'גררו למטה כדי להתקדם, ולצדדים כדי לפנות' : steps ? steps + ' צעדים' : 'התחילו ללכת, השביל יתקדם אתכם');
 
   /* מה קורה על השביל: הגענו לתחנה, או שיש פיצול לפנינו */
-  let lastFork = false, lastLost = false;
-  function news({ reached, fork, lost, visited, total }) {
+  let lastFork = false, unseen = 0, told = 0;
+  function news({ reached, fork, back, seen, side, visited, total }, dt) {
     if (reached) say(visited === total ? `ביקרתם בכל ${total} התחנות!` : `תחנה ${reached.id}. ביקרתם ב-${visited} מתוך ${total}`, 2800);
-    else if (fork && !lastFork && mode) say(motion || mode === 'ar' ? 'השביל מתפצל. פנו לכיוון שתרצו' : 'השביל מתפצל. גררו לצדדים כדי לפנות', 2600);
-    if (lost && !lastLost && !reached) say('השביל נשאר בצד. פנו אליו, או לחצו על הכפתור למטה', 3500);
-    lastFork = fork; lastLost = lost;
+    else if (fork && !lastFork && mode && told++ < 2) say(motion || mode === 'ar' ? 'השביל מתפצל. פנו לכיוון שתרצו' : 'השביל מתפצל. גררו לצדדים כדי לפנות', 2600);
+    if (back) say('התרחקתם, אז השביל חזר אליכם', 3000);
+    // השביל לא במסך? אומרים איפה הוא
+    unseen = seen || mode !== 'ar' ? 0 : unseen + dt;
+    if (unseen > 1.5) {
+      unseen = -3;
+      const far = Math.abs(side);
+      say(far < .6 ? 'הטו את הטלפון אל הרצפה כדי לראות את השביל' : far > 2.3 ? 'השביל מאחוריכם. הסתובבו' : side > 0 ? 'השביל משמאלכם. פנו שמאלה' : 'השביל מימינכם. פנו ימינה', 3500);
+    }
+    lastFork = fork;
   }
 
   /* מנסים קודם AR. אם הטלפון לא מתאים, פותחים מצלמה רגילה והשביל מתקדם לפי הצעדים */
