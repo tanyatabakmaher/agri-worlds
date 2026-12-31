@@ -61,13 +61,13 @@
   async function startWalking(w) {
     guide();
     const asks = typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission;
-    const sensor = Steps.start(Trail.step, Trail.gazeAt, Trail.lift);
+    const sensor = Steps.start(n => { if (!Card.shown) Trail.step(n); }, Trail.gazeAt, Trail.lift);
     sensor.then(works => Log.add('motion: ' + works));
     if (asks) { await Promise.race([sensor, granted()]); if (current !== w) return; }
     openCamera();
   }
   const granted = () => new Promise(done => addEventListener('devicemotion', done, { once: true }));
-  const guide = () => say('הסתכלו סביב עם הטלפון ולכו קדימה');
+  const guide = () => say('הסתכלו סביב, לכו קדימה ולחצו על אלמנטים');
 
   /* ---------- הכפתורים ---------- */
   const SIDE = { 1: 'ימינה', '-1': 'שמאלה' };
@@ -90,7 +90,7 @@
   }
 
   /* שורת המצב בתחתית המסך. לחיצה פותחת את היומן */
-  const VERSION = 16;
+  const VERSION = 17;
   const state = text => { $('state').textContent = `גרסה ${VERSION} · ${text}`; Log.add('state: ' + text); };
 
   /* הרקע הוא תמיד המצלמה. הרקע המאויר מופיע רק כשאי אפשר לפתוח אותה */
@@ -118,6 +118,7 @@
   }
 
   function home() {
+    Card.close();
     Camera.close(); Steps.stop(); Overlay.stop(); say(''); reopened = 0; $('log').hidden = true;
     $('world').classList.remove('live');
     const from = current; current = null; depth = 0;
@@ -126,9 +127,9 @@
     if (from) $('world-' + from.id).focus({ preventScroll: true });
   }
   function back() {
-    const pushed = depth > 0;
+    const pushed = depth;
     home();
-    if (pushed) history.back();
+    if (pushed) history.go(-pushed);
   }
 
   $('enter').onclick = enter;
@@ -137,25 +138,41 @@
   $('go').onclick = () => walk(!Trail.walking);
   $('ahead').onclick = Trail.straight;
   /* גרירה באצבע או בעכבר מזיזה את המבט, גם כשאין חיישן */
-  let held = null;
+  let held = null, tap = null;
   const sky = $('stations');
   sky.addEventListener('pointerdown', e => {
     if (e.target !== sky) return;
-    held = { x: e.clientX, y: e.clientY }; try { sky.setPointerCapture(e.pointerId); } catch {} });
+    held = { x: e.clientX, y: e.clientY }; tap = { x: e.clientX, y: e.clientY, at: e.timeStamp }; try { sky.setPointerCapture(e.pointerId); } catch {} });
   sky.addEventListener('pointermove', e => {
     if (!held) return;
+    if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap = null;
     const k = 1.2 / sky.clientHeight;
     Trail.dragBy((e.clientX - held.x) * k, (e.clientY - held.y) * k);
     held = { x: e.clientX, y: e.clientY };
   });
+  /* לחיצה קצרה בלי גרירה היא בחירה באלמנט. החלון עוצר את ההליכה, וכפתור "חזרה" של הטלפון סוגר אותו */
+  sky.addEventListener('pointerup', e => {
+    const box = sky.getBoundingClientRect(), kind = tap && e.timeStamp - tap.at < 600 && Overlay.pick(e.clientX - box.left, e.clientY - box.top);
+    tap = null;
+    if (kind) setTimeout(() => openCard(kind));        // אחרי שהלחיצה נגמרה, כדי שלא תיפול על החלון
+  });
+  function openCard(kind) {
+    if (!current || !Card.open(kind, current)) return;
+    walk(false);
+    if (depth && remember('pushState', 'card')) depth = 2;
+  }
+  const closeCard = () => { if (depth === 2) history.back(); else Card.close(); };
+  $('card-close').onclick = closeCard;
+  $('card').onclick = e => { if (e.target === $('card')) closeCard(); };
   for (const end of ['pointerup', 'pointercancel']) sky.addEventListener(end, () => { held = null; });
   $('right').onclick = () => Trail.choose(1);
   $('left').onclick = () => Trail.choose(-1);
   document.querySelectorAll('[data-back]').forEach(b => { b.onclick = back; });
-  addEventListener('popstate', () => { if (current) home(); });        // כפתור "חזרה" של הטלפון
+  addEventListener('popstate', () => { if (Card.shown) { Card.close(); if (depth === 2) depth = 1; } else if (current) home(); });        // כפתור "חזרה" של הטלפון
   addEventListener('pagehide', () => { if (current) home(); });        // סגירת הדף מכבה את המצלמה
   addEventListener('keydown', e => {
     if (!current) return;
+    if (Card.shown) { if (e.key === 'Escape') closeCard(); return; }
     if (e.key === 'Escape') { back(); return; }
     if (document.body.dataset.screen !== 'world') return;
     if (e.key === 'ArrowUp') walk(true);

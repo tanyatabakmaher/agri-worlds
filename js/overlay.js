@@ -13,7 +13,7 @@ const Overlay = (() => {
   const RANGE = 15, DETAIL = 9;           // עד איזה מרחק רואים שביל, ועד איזה מרחק מציירים פרטים
 
   let layer = null, W = 0, H = 0, dpr = 1, frame = 0, last = 0, time = 0;
-  let runs = [], pathImage = null, pathPen = null, bits = [], sprites = {}, buttons = [];
+  let shown = [], labels = [], runs = [], pathImage = null, pathPen = null, bits = [], sprites = {}, buttons = [];
   let news = null, lens = null, facing = null, from = null;   // לאן ומאיפה מסתכלים בציור הנוכחי: המבט על השביל מסתובב סביב הרגליים, וכל השאר סביב העיניים
   const art = {};                         // איורי האלמנטים, אחרי שנטענו
 
@@ -272,7 +272,7 @@ const Overlay = (() => {
     }
   }
   function drawElements() {
-    const seen = [], names = [];
+    const seen = [], names = []; shown = [];
     for (const e of Trail.elements) {
       const d = Trail.distance(e.s);
       const far = Math.hypot(d, e.x - Trail.view.position.x);
@@ -288,12 +288,20 @@ const Overlay = (() => {
         ctx.beginPath(); ctx.ellipse(foot.x, foot.y, s * .36, s * .36 * Math.max(.12, Trail.view.position.y / Math.hypot(Trail.view.position.y, d)), 0, 0, TAU); ctx.fill();
       }
       ctx.globalAlpha = alpha;
+      if (alpha > .25) shown.push({ kind: e.kind, x: up.x, y: up.y - s / 2, r: s / 2 });
       if (e.stand) drawIsland(up, s);
       ctx.drawImage(art[e.kind], up.x - s / 2, up.y - s * .98, s, s);
-      if (e.name && d < NAMES) names.push({ text: e.name, d, x: up.x, y: up.y, alpha: alpha * Math.min(1, (NAMES - d) / .8) });
+      if (e.name && d < NAMES) names.push({ text: e.name, kind: e.kind, d, x: up.x, y: up.y, alpha: alpha * Math.min(1, (NAMES - d) / .8) });
     }
     ctx.globalAlpha = 1;
     drawNames(names.reverse());
+  }
+  /* איזה אלמנט נמצא מתחת לאצבע. קודם השמות, ואחריהם הקרוב אלינו. לקטנים יש שטח לחיצה גדול יותר מהציור */
+  function pick(x, y) {
+    const label = labels.find(l => Math.abs(x - l.x) < l.w / 2 + 4 && Math.abs(y - l.y) < l.h / 2 + 6);
+    if (label) return label.kind;
+    const near = [...shown].reverse(), hit = pad => near.find(e => Math.hypot(x - e.x, y - e.y) < Math.max(e.r, pad));
+    return (hit(0) || hit(28))?.kind || null;
   }
   /* אי קטן מתחת לאלמנט שעומד בגובה, כדי שפרה או לול לא ייראו תלויים באוויר */
   function drawIsland(p, s) {
@@ -305,19 +313,24 @@ const Overlay = (() => {
   }
   /* שם בתחתית כל אלמנט קרוב. הקרוב ביותר קודם, ושם שהיה מכסה שם אחר לא מצויר */
   function drawNames(names) {
-    const taken = [];
+    const taken = []; labels = [];
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
-    for (const { text, d, x, y, alpha } of names) {
+    for (const { text, kind, d, x, y, alpha } of names) {
       const px = Math.round(Math.min(17, Math.max(13, 34 / d)));
       ctx.font = `700 ${px}px Assistant, Arial, sans-serif`;
-      const w = ctx.measureText(text).width + px * 1.1, h = px * 1.7;
+      const w = ctx.measureText(text).width + px * 2.5, h = px * 1.7;
       if (x < 0 || x > W) continue;
       const cx = Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, x)), cy = Math.min(H - NAME_LOW, y);
       if (taken.some(t => Math.abs(t.x - cx) < (t.w + w) / 2 + 4 && Math.abs(t.y - cy) < (t.h + h) / 2 + 3)) continue;
       taken.push({ x: cx, y: cy, w, h });
       ctx.globalAlpha = alpha; ctx.fillStyle = 'rgba(255,253,246,.94)';
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2) : ctx.rect(cx - w / 2, cy - h / 2, w, h); ctx.fill();
-      ctx.fillStyle = '#1f3a36'; ctx.fillText(text, cx, cy + px * .06);
+      ctx.fillStyle = '#1f3a36'; ctx.fillText(text, cx + px * .65, cy + px * .06);
+      // סימן קטן ליד השם: יש כאן הסבר, אפשר ללחוץ
+      const ix = cx - w / 2 + px * .92;
+      ctx.beginPath(); ctx.arc(ix, cy, px * .56, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(ix - px * .07, cy - px * .1, px * .14, px * .38); ctx.fillRect(ix - px * .07, cy - px * .32, px * .14, px * .14);
+      if (alpha > .3) labels.push({ kind, x: cx, y: cy, w, h });
     }
     ctx.globalAlpha = 1;
   }
@@ -502,11 +515,11 @@ const Overlay = (() => {
   }
   function stop() {
     cancelAnimationFrame(frame); clearTimeout(say.timer);
-    layer = pathImage = pathPen = news = null; bits = []; sprites = {}; runs = []; buttons = [];
+    layer = pathImage = pathPen = news = null; bits = []; sprites = {}; runs = []; buttons = []; shown = []; labels = [];
     holder.textContent = '';
     ctx.clearRect(0, 0, W, H);
   }
 
   new ResizeObserver(layout).observe(canvas);
-  return { start, stop };
+  return { start, stop, pick };
 })();
