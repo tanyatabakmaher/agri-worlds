@@ -9,6 +9,7 @@ const Trail = (() => {
     step: .75,       // כמה מתקדמים בכל צעד אמיתי
     eye: 1.4,        // גובה העיניים
     choose: 3.5,     // כמה מטרים לפני פיצול הכפתורים נדלקים
+    center: .8,      // תוך כמה שניות של הליכה המסלול מתמרכז לכיוון שאליו פונים
     low: .36,        // כמה השביל יורד, לכל היותר, כשמסתכלים למעלה. תמיד נשאר ממנו קטע בתחתית המסך
     horizon: -.17    // הטיית המבט הקבועה של השביל, ברדיאנים
   };
@@ -103,8 +104,8 @@ const Trail = (() => {
     if (turn && !route && at >= turn.from && at < turn.to) { route = turn; turn = null; }
     if (route && (at >= route.to || at < route.from)) route = null;
     if (s >= LENGTH) { s -= LENGTH; before -= LENGTH; }
-    // מי שהולך ברגליים מסתובב בסוף בחדר. בזמן צעדים הכיוון שאליו הולכים נעשה לאט "קדימה"
-    if (go && !walking && zero) { const k = 1 - Math.exp(-dt / 2.5); zero.yaw += near(gaze.yaw - zero.yaw) * k; zero.pitch += (gaze.pitch - zero.pitch) * k; }
+    // בזמן הליכה, בצעדים או בכפתור, המסלול מסתובב אל הכיוון שאליו פונים ומתמרכז מולנו. בעמידה מסתכלים סביב בחופשיות
+    if (go) { const k = 1 - Math.exp(-dt / TUNE.center); if (zero) zero.yaw += near(gaze.yaw - zero.yaw) * k; drag.yaw -= drag.yaw * k; }
     look(1 - Math.exp(-dt * 4), 1 - Math.exp(-dt * 16)); build();
   }
   const near = a => Math.atan2(Math.sin(a), Math.cos(a));
