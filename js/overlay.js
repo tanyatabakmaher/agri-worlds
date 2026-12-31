@@ -14,7 +14,7 @@ const Overlay = (() => {
 
   let layer = null, W = 0, H = 0, dpr = 1, frame = 0, last = 0, time = 0;
   let runs = [], pathImage = null, pathPen = null, bits = [], sprites = {}, buttons = [];
-  let news = null, lens = null;
+  let news = null, lens = null, facing = null;   // facing: המבט שלפיו מציירים עכשיו, של השביל או של העיניים
   const art = {};                         // איורי האלמנטים, אחרי שנטענו
 
   /* ---------- עזרים ---------- */
@@ -35,7 +35,7 @@ const Overlay = (() => {
 
   /* ---------- מהרצפה למסך ---------- */
   function project(x, y, z) {
-    const { position: c, rotation: q } = Trail.view, k = lens;
+    const c = Trail.view.position, q = facing, k = lens;
     x -= c.x; y -= c.y; z -= c.z;
     // סיבוב הפוך לסיבוב הטלפון
     const a = -q.x, b = -q.y, d = -q.z, tx = 2 * (b * z - d * y), ty = 2 * (d * x - a * z), tz = 2 * (a * y - b * x);
@@ -285,8 +285,8 @@ const Overlay = (() => {
     for (const { e, d, z, at: up } of seen.sort((a, b) => b.d - a.d)) {
       const s = e.size * up.scale, alpha = Math.min(1, (Trail.SHOW - d) / 1.5, (d - .5) / .5), foot = project(e.x, 0, z);
       // צל על הרצפה, כדי שהאלמנט ייראה עומד בחדר
-      if (foot) {
-        ctx.globalAlpha = alpha * (e.lift ? .1 : .26); ctx.fillStyle = '#10201c';
+      if (foot && !e.lift) {
+        ctx.globalAlpha = alpha * .26; ctx.fillStyle = '#10201c';
         ctx.beginPath(); ctx.ellipse(foot.x, foot.y, s * .36, s * .36 * Math.max(.12, Trail.view.position.y / Math.hypot(Trail.view.position.y, d)), 0, 0, TAU); ctx.fill();
       }
       ctx.globalAlpha = alpha;
@@ -455,7 +455,7 @@ const Overlay = (() => {
   function draw(dt) {
     if (!pathPen) return;
     Trail.update(dt);
-    lens = Trail.lens(W / H);
+    lens = Trail.lens(W / H); facing = Trail.view.path;
     paintPath(); placeStations();
     const status = Trail.check();
     if (status.reached) {
@@ -469,7 +469,9 @@ const Overlay = (() => {
     ctx.globalAlpha = .94;                         // קצת שקוף, כדי שהשביל ישתלב ברצפה האמיתית
     ctx.drawImage(pathImage, 0, 0, W, H);
     ctx.globalAlpha = 1;
-    drawFlow(); drawElements(); drawFloating(still.matches ? 0 : dt);
+    drawFlow();
+    facing = Trail.view.rotation;                  // מכאן והלאה: מה שזז עם המבט
+    drawElements(); drawFloating(still.matches ? 0 : dt);
   }
   function tick(now) {
     const dt = Math.min(.05, (now - last) / 1000 || 0);

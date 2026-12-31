@@ -9,7 +9,7 @@ const Trail = (() => {
     step: .75,       // כמה מתקדמים בכל צעד אמיתי
     eye: 1.4,        // גובה העיניים
     choose: 3.5,     // כמה מטרים לפני פיצול הכפתורים נדלקים
-    horizon: -.17    // הטיית המבט כשאין חיישן, ברדיאנים
+    horizon: -.17    // הטיית המבט הקבועה של השביל, ברדיאנים
   };
   const LENGTH = 48, TOTAL = 6, DS = .1, SEEN = 15, BACK = 5;
   const SHOW = 8.5;                                  // מאיזה מרחק רואים אלמנטים
@@ -20,10 +20,10 @@ const Trail = (() => {
   /* תחנות: איפה, ועל איזה שביל. off הוא כמה ליד השביל */
   const STATIONS = [{ s: 3.6, off: -.6 }, { s: 10.5, fork: 0, off: .6 }, { s: 12, off: -.6 }, { s: 26, fork: 1, off: -.6 }, { s: 27.5, off: .6 }, { s: 41.5, fork: 2, off: .6 }];
 
-  const view = { position: { x: 0, y: TUNE.eye, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 }, yaw: 0 };
-  let s = 0, before = 0, turn = null, route = null, walking = false, owed = 0, tilt = null, pitch = TUNE.horizon, road = 0;
-  /* המבט: לאן הטלפון פונה ביחס לשביל. gaze מהחיישן, drag מגרירה באצבע, zero הכיוון שנחשב קדימה */
-  let gaze = null, zero = null, turned = 0, drag = { yaw: 0, pitch: 0 };
+  const view = { position: { x: 0, y: TUNE.eye, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 }, path: { x: 0, y: 0, z: 0, w: 1 }, yaw: 0 };
+  let s = 0, before = 0, turn = null, route = null, walking = false, owed = 0, tilt = null, level = 0, road = 0;
+  /* המבט: לאן הטלפון פונה ביחס לשביל. gaze מהחיישן, drag מגרירה באצבע, zero האחיזה של הטלפון שנחשבת מבט קדימה */
+  let gaze = null, zero = null, turned = 0, raised = 0, drag = { yaw: 0, pitch: 0 };
   let stations = [], elements = [], edges = [];
 
   const lap = s => ((s % LENGTH) + LENGTH) % LENGTH;
@@ -36,7 +36,7 @@ const Trail = (() => {
 
   /* ---------- בניית העולם ---------- */
   function load(world) {
-    s = before = owed = 0; turn = route = tilt = null; walking = false; pitch = TUNE.horizon; gaze = zero = null; turned = road = 0; drag = { yaw: 0, pitch: 0 };
+    s = before = owed = 0; turn = route = tilt = null; walking = false; gaze = zero = null; turned = raised = road = 0; drag = { yaw: 0, pitch: 0 };
     stations = STATIONS.map((t, i) => { const f = t.fork === undefined ? null : FORKS[t.fork]; return { id: String(i + 1), s: t.s, fork: f, x: pathX(f, t.s) + t.off, visited: false }; });
     elements = [];
     arrange(world.layer.elements);
@@ -103,21 +103,25 @@ const Trail = (() => {
     if (route && (at >= route.to || at < route.from)) route = null;
     if (s >= LENGTH) { s -= LENGTH; before -= LENGTH; }
     // מי שהולך ברגליים מסתובב בסוף בחדר. בזמן צעדים הכיוון שאליו הולכים נעשה לאט "קדימה"
-    if (go && !walking && zero !== null) zero += near(gaze.yaw - zero) * (1 - Math.exp(-dt / 2.5));
+    if (go && !walking && zero) { const k = 1 - Math.exp(-dt / 2.5); zero.yaw += near(gaze.yaw - zero.yaw) * k; zero.pitch += (gaze.pitch - zero.pitch) * k; }
     look(1 - Math.exp(-dt * 4), 1 - Math.exp(-dt * 16)); build();
   }
   const near = a => Math.atan2(Math.sin(a), Math.cos(a));
   /* הבסיס פונה עם השביל, ועליו נוסף המבט החופשי: סיבוב הטלפון הוא סיבוב הראש */
   function look(k, quick = 1) {
     const r = route || turn, x = pathX(r, s), aim = Math.atan2(-(pathX(r, s + 3) - x), 3);
-    road += (aim - road) * k;
-    turned += near((gaze ? gaze.yaw - zero : 0) + drag.yaw - turned) * quick;
+road += (aim - road) * k;
+    turned += near((gaze ? gaze.yaw - zero.yaw : 0) + drag.yaw - turned) * quick;
+    raised += (Math.min(1.3, Math.max(-1.1, (gaze ? gaze.pitch - zero.pitch : tilt === null ? 0 : tilt - level) + drag.pitch)) - raised) * quick;
     view.yaw = road + turned;
-    const up = gaze ? gaze.pitch : tilt === null ? TUNE.horizon : tilt;
-    pitch += (Math.min(1.35, Math.max(-1.35, up + drag.pitch)) - pitch) * quick;
     view.position.x = x; view.position.z = -s;
-    const cy = Math.cos(view.yaw / 2), sy = Math.sin(view.yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2);
-    view.rotation = { w: cy * cp, x: cy * sp, y: sy * cp, z: -sy * sp };
+    // השביל נשאר תמיד במקומו בתחתית המסך. רק האלמנטים זזים עם המבט
+    view.path = facing(road, TUNE.horizon);
+    view.rotation = facing(view.yaw, TUNE.horizon + raised);
+  }
+  function facing(yaw, pitch) {
+    const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2);
+    return { w: cy * cp, x: cy * sp, y: sy * cp, z: -sy * sp };
   }
 
   /* ---------- מה שנמצא סביבנו עכשיו ---------- */
@@ -149,10 +153,10 @@ const Trail = (() => {
   /* ---------- קלט ---------- */
   const step = n => { if (!walking) owed = Math.min(owed + n * TUNE.step, 1.6); };
   const walk = on => { walking = on; if (!on) owed = 0; };
-  const lift = angle => { tilt = angle; };
-  const gazeAt = (yaw, up) => { if (zero === null) zero = yaw; gaze = { yaw, pitch: up }; };
+  const lift = angle => { if (tilt === null) level = angle; tilt = angle; };
+  const gazeAt = (yaw, up) => { if (!zero) zero = { yaw, pitch: up }; gaze = { yaw, pitch: up }; };
   const dragBy = (yaw, up) => { drag.yaw = near(drag.yaw + yaw); drag.pitch = Math.min(1.2, Math.max(-1.2, drag.pitch + up)); };
-  const straight = () => { if (gaze) zero = gaze.yaw; drag = { yaw: 0, pitch: 0 }; };
+  const straight = () => { if (gaze) zero = { ...gaze }; if (tilt !== null) level = tilt; drag = { yaw: 0, pitch: 0 }; };
   /* בחירה בשביל שמתפצל. לחיצה שנייה, לפני שהגענו, מבטלת */
   function choose(side) {
     if (turn) { if (turn.side === side) turn = null; return; }
@@ -164,7 +168,7 @@ const Trail = (() => {
     let reached = null;
     for (const t of stations) if (t.fork === route && before < t.s && s >= t.s) { t.visited = true; reached = t; }
     const f = ahead();
-    return { reached, fork: f && f.side, turn: turn && turn.side, aside: Math.abs(near(turned)) > .9, visited: stations.filter(t => t.visited).length, total: TOTAL };
+    return { reached, fork: f && f.side, turn: turn && turn.side, aside: Math.abs(near(turned)) > .9 || Math.abs(raised) > .7, visited: stations.filter(t => t.visited).length, total: TOTAL };
   }
   const lens = aspect => [LENS / aspect, 0, 0, 0, 0, LENS, 0, 0, 0, 0, -1, -1, 0, 0, -.02, 0];
 
