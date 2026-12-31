@@ -42,8 +42,10 @@ const Overlay = (() => {
     const vx = x + q.w * tx + b * tz - d * ty, vy = y + q.w * ty + d * tx - a * tz, vz = z + q.w * tz + a * ty - b * tx;
     const depth = -vz;
     if (depth < .15) return null;
+    // השביל מתעקל לצד שאליו פונים: מתחת לרגליים כמעט לא, ורחוק יותר
+    const bend = q === Trail.view.path ? Trail.view.sway * depth * depth / (depth + 2.5) : 0;
     return {
-      x: ((k[0] * vx + k[4] * vy + k[8] * vz) / depth + 1) / 2 * W,
+      x: ((k[0] * (vx + bend) + k[4] * vy + k[8] * vz) / depth + 1) / 2 * W,
       y: (1 - (k[1] * vx + k[5] * vy + k[9] * vz) / depth) / 2 * H,
       scale: k[5] * H / 2 / depth, depth
     };

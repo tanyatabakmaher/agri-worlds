@@ -9,6 +9,8 @@ const Trail = (() => {
     step: .75,       // כמה מתקדמים בכל צעד אמיתי
     eye: 1.4,        // גובה העיניים
     choose: 3.5,     // כמה מטרים לפני פיצול הכפתורים נדלקים
+    sway: .2,        // כמה המשך השביל נוטה לצד שאליו פונים, לכל היותר
+    settle: 3,       // תוך כמה שניות הוא מתיישר שוב לפנינו
     horizon: -.17    // הטיית המבט הקבועה של השביל, ברדיאנים
   };
   const LENGTH = 48, TOTAL = 6, DS = .1, SEEN = 15, BACK = 5;
@@ -20,10 +22,10 @@ const Trail = (() => {
   /* תחנות: איפה, ועל איזה שביל. off הוא כמה ליד השביל */
   const STATIONS = [{ s: 3.6, off: -.6 }, { s: 10.5, fork: 0, off: .6 }, { s: 12, off: -.6 }, { s: 26, fork: 1, off: -.6 }, { s: 27.5, off: .6 }, { s: 41.5, fork: 2, off: .6 }];
 
-  const view = { position: { x: 0, y: TUNE.eye, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 }, path: { x: 0, y: 0, z: 0, w: 1 }, yaw: 0 };
+  const view = { position: { x: 0, y: TUNE.eye, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 }, path: { x: 0, y: 0, z: 0, w: 1 }, sway: 0, yaw: 0 };
   let s = 0, before = 0, turn = null, route = null, walking = false, owed = 0, tilt = null, level = 0, road = 0;
   /* המבט: לאן הטלפון פונה ביחס לשביל. gaze מהחיישן, drag מגרירה באצבע, zero האחיזה של הטלפון שנחשבת מבט קדימה */
-  let gaze = null, zero = null, turned = 0, raised = 0, drag = { yaw: 0, pitch: 0 };
+  let gaze = null, zero = null, turned = 0, raised = 0, followed = 0, drag = { yaw: 0, pitch: 0 };
   let stations = [], elements = [], edges = [];
 
   const lap = s => ((s % LENGTH) + LENGTH) % LENGTH;
@@ -36,7 +38,7 @@ const Trail = (() => {
 
   /* ---------- בניית העולם ---------- */
   function load(world) {
-    s = before = owed = 0; turn = route = tilt = null; walking = false; gaze = zero = null; turned = raised = road = 0; drag = { yaw: 0, pitch: 0 };
+    s = before = owed = 0; turn = route = tilt = null; walking = false; gaze = zero = null; turned = raised = followed = road = view.sway = 0; drag = { yaw: 0, pitch: 0 };
     stations = STATIONS.map((t, i) => { const f = t.fork === undefined ? null : FORKS[t.fork]; return { id: String(i + 1), s: t.s, fork: f, x: pathX(f, t.s) + t.off, visited: false }; });
     elements = [];
     arrange(world.layer.elements);
@@ -105,6 +107,9 @@ const Trail = (() => {
     // מי שהולך ברגליים מסתובב בסוף בחדר. בזמן צעדים הכיוון שאליו הולכים נעשה לאט "קדימה"
     if (go && !walking && zero) { const k = 1 - Math.exp(-dt / 2.5); zero.yaw += near(gaze.yaw - zero.yaw) * k; zero.pitch += (gaze.pitch - zero.pitch) * k; }
     look(1 - Math.exp(-dt * 4), 1 - Math.exp(-dt * 16)); build();
+    // פונים ימינה: המשך השביל מתעקל קצת ימינה, ואז מתיישר, כי עכשיו זה הכיוון שאליו הולכים
+    followed += near(turned - followed) * (1 - Math.exp(-dt / TUNE.settle));
+    view.sway += (-TUNE.sway * Math.tanh(near(turned - followed) * 1.8) - view.sway) * (1 - Math.exp(-dt * 7));
   }
   const near = a => Math.atan2(Math.sin(a), Math.cos(a));
   /* הבסיס פונה עם השביל, ועליו נוסף המבט החופשי: סיבוב הטלפון הוא סיבוב הראש */
@@ -115,7 +120,7 @@ road += (aim - road) * k;
     raised += (Math.min(1.3, Math.max(-1.1, (gaze ? gaze.pitch - zero.pitch : tilt === null ? 0 : tilt - level) + drag.pitch)) - raised) * quick;
     view.yaw = road + turned;
     view.position.x = x; view.position.z = -s;
-    // השביל נשאר תמיד במקומו בתחתית המסך. רק האלמנטים זזים עם המבט
+    // השביל נשאר תמיד בתחתית המסך ורק נוטה קצת לצדדים (sway). האלמנטים זזים עם המבט
     view.path = facing(road, TUNE.horizon);
     view.rotation = facing(view.yaw, TUNE.horizon + raised);
   }
