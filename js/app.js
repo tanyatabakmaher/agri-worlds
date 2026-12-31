@@ -44,7 +44,8 @@
     $('world').style.setProperty('--color', w.color);
     $('backdrop').src = w.backdrop; $('world-name').textContent = w.name;
     show('world'); remember('replaceState', 'world');
-    Overlay.start(w, () => say('הגעתם לתחנה. התוכן שלה בקרוב', 2600));
+    lastFork = false;
+    Overlay.start(w, news);
     $('world-name').focus({ preventScroll: true });
     startWalking(w);
   }
@@ -62,15 +63,24 @@
     steps = 0; motion = undefined; say('');
     const asks = typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission;
     const sensor = Steps.start(n => {
-      steps += n; Overlay.advance(n);
-      if (mode === 'screen') say(steps + ' צעדים');
-    });
+      steps += n; Trail.step(n); Overlay.refresh();
+      if (mode === 'screen') guide();
+    }, angle => { Trail.turn(angle); });
     sensor.then(works => { motion = works; if (current === w && mode === 'screen' && !steps) guide(); });
     if (asks) { await Promise.race([sensor, granted()]); if (current !== w) return; }
     openCamera();
   }
   const granted = () => new Promise(done => addEventListener('devicemotion', done, { once: true }));
-  const guide = () => say(motion ? 'התחילו ללכת, השביל יתקדם אתכם' : 'גררו את השביל למטה כדי להתקדם');
+  const guide = () => say(!motion ? 'גררו למטה כדי להתקדם, ולצדדים כדי לפנות' : steps ? steps + ' צעדים' : 'התחילו ללכת, השביל יתקדם אתכם');
+
+  /* מה קורה על השביל: הגענו לתחנה, או שיש פיצול לפנינו */
+  let lastFork = false, lastLost = false;
+  function news({ reached, fork, lost, visited, total }) {
+    if (reached) say(visited === total ? `ביקרתם בכל ${total} התחנות!` : `תחנה ${reached.id}. ביקרתם ב-${visited} מתוך ${total}`, 2800);
+    else if (fork && !lastFork && mode) say(motion || mode === 'ar' ? 'השביל מתפצל. פנו לכיוון שתרצו' : 'השביל מתפצל. גררו לצדדים כדי לפנות', 2600);
+    if (lost && !lastLost && !reached) say('השביל נשאר בצד. פנו אליו, או לחצו על הכפתור למטה', 3500);
+    lastFork = fork; lastLost = lost;
+  }
 
   /* מנסים קודם AR. אם הטלפון לא מתאים, פותחים מצלמה רגילה והשביל מתקדם לפי הצעדים */
   async function openCamera() {
@@ -93,7 +103,7 @@
     Overlay.setPose(pose);
     if (mode === 'ar' && pose.steady === steady && hint) return;
     steady = pose.steady;
-    say(steady ? 'השביל על הרצפה. לכו לאורכו לאט' : 'כוונו את הטלפון לרצפה והזיזו אותו לאט');
+    say(steady ? 'השבילים על הרצפה. לכו לאורכם' : 'כוונו את הטלפון לרצפה והזיזו אותו לאט');
   }
   function fallback(why) {
     $('world').classList.remove('live');
@@ -121,20 +131,24 @@
 
   $('enter').onclick = enter;
   $('retry').onclick = openCamera;
-  $('again').onclick = () => { AR.recenter(); Overlay.restart(); };
+  $('again').onclick = () => { Trail.face(); Overlay.refresh(); };
   // גרירה למטה מקדמת על השביל, גם בלי חיישן תנועה
-  let finger = null;
-  $('world').addEventListener('pointerdown', e => { finger = e.clientY; });
-  addEventListener('pointermove', e => { if (finger === null || !current) return; Overlay.drag(e.clientY - finger); finger = e.clientY; });
+  let finger = null;                                                 // וגרירה לצד פונה
+  $('world').addEventListener('pointerdown', e => { finger = e; });
+  addEventListener('pointermove', e => {
+    if (!finger || !current) return;
+    Trail.drag((e.clientX - finger.clientX) / innerWidth, (e.clientY - finger.clientY) / innerHeight);
+    finger = e; Overlay.refresh();
+  });
   for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { finger = null; });
   document.querySelectorAll('[data-back]').forEach(b => { b.onclick = back; });
   addEventListener('popstate', () => { if (current) home(); });        // כפתור "חזרה" של הטלפון
   addEventListener('pagehide', () => { if (current) home(); });        // סגירת הדף מכבה את המצלמה
-  addEventListener('keydown', e => { 
+  addEventListener('keydown', e => {
     if (!current) return;
-    if (e.key === 'Escape') back();
-    else if (document.body.dataset.screen === 'world' && e.key === 'ArrowUp') Overlay.advance(1);
-    else if (document.body.dataset.screen === 'world' && e.key === 'ArrowDown') Overlay.advance(-1);
+    if (e.key === 'Escape') { back(); return; }
+    const move = { ArrowUp: [0, .2], ArrowDown: [0, -.1], ArrowLeft: [.15, 0], ArrowRight: [-.15, 0] }[e.key];
+    if (move && document.body.dataset.screen === 'world') { Trail.drag(...move); Overlay.refresh(); }
   });
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   show('home');

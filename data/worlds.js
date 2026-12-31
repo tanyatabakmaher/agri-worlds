@@ -12,12 +12,32 @@
     path      furrows | ice-fire | wind | vessel | bubbles | folds | helix
     colors    צבעי השביל, מהקרוב לרחוק
     glow      צבע הנקודות הזוהרות
-    bend      פיתולי השביל. size: כמה רחב הפיתול, turns: כמה צפוף, start: מאיפה מתחילים
+    map       מפת השבילים, מתוך MAPS שלמטה. flip: true הופך ימין ושמאל
     particles kind: leaf | spark | snow | feather | wind | redcell | cell | antibody |
                     air | bubble | grain | drop | egg | swimmer | star
               count: כמה,  move: fall | rise | drift | side,  colors: צבעים,
               from/to: טווח גובה במסך (לא חובה)
 */
+
+/*
+  מפות השבילים. places: מקומות במטרים, [ימינה, קדימה]. start היא ההתחלה, מספר הוא תחנה, אות היא פיצול בלי תחנה.
+  trails: שבילים בין מקומות, [מ, אל, כמה מתעקל]. אפשר להוסיף מקומות ושבילים בלי לשנות קוד.
+*/
+const MAPS = {
+  delta: {
+    places: { start: [0, 0], a: [0, 5], 1: [-4.2, 9.5], 2: [3.8, 9], 3: [-6.6, 15.5], 4: [-.6, 15], 5: [6.4, 14.5], 6: [0, 21.5] },
+    trails: [['start', 'a', .15], ['a', 1, .5], ['a', 2, -.4], [1, 3, .5], [1, 4, -.5], [2, 4, .5], [2, 5, -.6], [3, 6, .9], [4, 6, .4], [5, 6, -.9]]
+  },
+  river: {
+    places: { start: [0, 0], 1: [.5, 5], 2: [-4.4, 9.5], b: [3.2, 10], 3: [7, 14.5], 4: [.2, 15], 5: [-4.6, 20], 6: [3.6, 21.5] },
+    trails: [['start', 1, -.2], [1, 2, .5], [1, 'b', -.5], ['b', 3, -.4], ['b', 4, .5], [2, 4, -.6], [2, 5, .9], [4, 5, .4], [4, 6, -.5], [3, 6, -.8]]
+  },
+  islands: {
+    places: { start: [0, 0], a: [0, 4.6], 1: [-4.8, 8], 2: [.3, 10.6], 3: [5, 7.6], 4: [-4.4, 15], 5: [4.4, 15.5], 6: [0, 21] },
+    trails: [['start', 'a', .1], ['a', 1, -.4], ['a', 2, .5], ['a', 3, .4], [1, 4, .7], [2, 4, -.5], [2, 5, .5], [3, 5, -.7], [4, 6, .6], [5, 6, -.6]]
+  }
+};
+
 const WORLDS = [
   {
     id: 'intro',
@@ -27,7 +47,7 @@ const WORLDS = [
     color: '#2f7a3c', tint: '#d5efc4',
     layer: {
       path: 'furrows', colors: ['#7a4a26', '#5fa845', '#c6e86a'], glow: '#ffd84a',
-      bend: { size: 0.2, turns: 4.6, start: 0 },
+      map: 'delta',
       particles: [
         { kind: 'leaf', count: 14, move: 'fall', colors: ['#8fd44f', '#4fa544', '#d6ec6c'] },
         { kind: 'spark', count: 22, move: 'rise', colors: ['#ffe27a', '#fff6c8'] }
@@ -42,7 +62,7 @@ const WORLDS = [
     color: '#bf4d16', tint: '#ffe0b5',
     layer: {
       path: 'ice-fire', colors: ['#7fd4ff', '#d6f3ff', '#ffc36b', '#ff6a1f'], glow: '#ffb347',
-      bend: { size: 0.19, turns: 4.2, start: 2.6 },
+      map: 'islands',
       particles: [
         { kind: 'snow', count: 30, move: 'fall', colors: ['#ffffff', '#cdefff'], from: .4, to: 1 },
         { kind: 'spark', count: 30, move: 'rise', colors: ['#ff8a2a', '#ffd35c', '#ff5a2a'], from: 0, to: .58 }
@@ -57,7 +77,7 @@ const WORLDS = [
     color: '#1f6f93', tint: '#cdeaf6',
     layer: {
       path: 'wind', colors: ['#bff0ff', '#4fc0ea', '#ffc36b'], glow: '#7fe3ff',
-      bend: { size: 0.21, turns: 4.4, start: 1 },
+      map: 'river',
       particles: [
         { kind: 'wind', count: 9, move: 'side', colors: ['#ffffff', '#a8e6fb'] },
         { kind: 'feather', count: 13, move: 'fall', colors: ['#ffffff', '#ffe3b0', '#f3b06a'] }
@@ -72,7 +92,7 @@ const WORLDS = [
     color: '#13735c', tint: '#d0f0e2',
     layer: {
       path: 'vessel', colors: ['#c4203c', '#e8415a', '#ff8d93'], glow: '#7dffd4',
-      bend: { size: 0.2, turns: 4.8, start: 3.4 },
+      map: 'delta', flip: true,
       particles: [
         { kind: 'cell', count: 9, move: 'drift', colors: ['#c9fff0', '#e8f4ff', '#8ff0cf'] },
         { kind: 'antibody', count: 15, move: 'drift', colors: ['#ffd35c', '#7dffd4'] }
@@ -87,7 +107,7 @@ const WORLDS = [
     color: '#4150a3', tint: '#dde2fb',
     layer: {
       path: 'bubbles', colors: ['#ff9ea6', '#c9b6ff', '#8fd8ff'], glow: '#9fe8ff',
-      bend: { size: 0.18, turns: 4.4, start: 5 },
+      map: 'islands', flip: true,
       particles: [
         { kind: 'air', count: 16, move: 'rise', colors: ['#4db4f0', '#a3b3bd', '#4db4f0'] },
         { kind: 'bubble', count: 14, move: 'rise', colors: ['#ffffff', '#c9f0ff'] }
@@ -102,7 +122,7 @@ const WORLDS = [
     color: '#9c5410', tint: '#fbe6bd',
     layer: {
       path: 'folds', colors: ['#d9646c', '#f58f8c', '#ffc2a3'], glow: '#ffe066',
-      bend: { size: 0.27, turns: 6.6, start: 0.6 },
+      map: 'river', flip: true,
       particles: [
         { kind: 'grain', count: 20, move: 'fall', colors: ['#f2b440', '#e58a3a', '#8fc95a'] },
         { kind: 'drop', count: 10, move: 'fall', colors: ['#5fbdf0', '#8fd8ff'] }
@@ -117,7 +137,7 @@ const WORLDS = [
     color: '#a93360', tint: '#ffdbe2',
     layer: {
       path: 'helix', colors: ['#ff5f8f', '#ffd06b', '#c79bff'], glow: '#ffb3cf',
-      bend: { size: 0.15, turns: 4, start: 2 },
+      map: 'delta',
       particles: [
         { kind: 'egg', count: 7, move: 'drift', colors: ['#ffd98a', '#ffb7c8'] },
         { kind: 'swimmer', count: 13, move: 'side', colors: ['#ffffff', '#ffe3ee'] },

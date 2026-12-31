@@ -96,9 +96,6 @@ const AR = (() => {
     });
   }
 
-  /* מציבה מחדש את תחילת השביל מול הטלפון */
-  const recenter = () => { if (canvas) XR8.XrController.recenter(); };
-
   function close() {
     ticket++;
     if (settle) settle('cancelled');
@@ -108,5 +105,5 @@ const AR = (() => {
   }
 
   addEventListener('resize', () => setTimeout(fit, 250));
-  return { load, open, close, recenter };
+  return { load, open, close };
 })();

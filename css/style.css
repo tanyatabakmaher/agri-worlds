@@ -85,3 +85,6 @@ body[data-screen=world]{overflow:hidden}
 #again{position:absolute;bottom:calc(20px + var(--bottom));left:50%;transform:translateX(-50%);min-height:48px;padding:0 20px;border-radius:24px;background:#fff;font-weight:700;font-size:16px;white-space:nowrap;box-shadow:0 2px 8px #0003}
 footer{color:#e3f2e6;font-size:14px;text-align:center;padding:26px 20px 0;max-width:560px;margin:auto}
 footer a{color:#fff}
+.station i{display:grid;place-items:center;font:400 calc(var(--size)*.5)/1 "Suez One",serif;color:#17352c}
+.station.visited i{background:#fff;border-color:var(--glow)}
+.station.visited i::after{display:none}
