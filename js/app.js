@@ -64,66 +64,78 @@
     const asks = typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission;
     const sensor = Steps.start(n => {
       steps += n; motion = true; Trail.step(n); Overlay.refresh();
-      if (mode === 'screen') guide();
-    }, angle => { Trail.turn(angle); });
-    sensor.then(works => { motion = works; if (current === w && mode === 'screen' && !steps) guide(); });
+      if (mode === 'screen' && steps === n) guide();
+    }, angle => { Trail.turn(angle); }, pitch => { Trail.lift(pitch); });
+    sensor.then(works => { Log.add('motion: ' + works); motion = works; if (current === w && mode === 'screen' && !steps) guide(); });
     if (asks) { await Promise.race([sensor, granted()]); if (current !== w) return; }
     openCamera();
   }
   const granted = () => new Promise(done => addEventListener('devicemotion', done, { once: true }));
-  const guide = () => say(!motion ? 'גררו למטה כדי להתקדם, ולצדדים כדי לפנות' : steps ? steps + ' צעדים' : 'התחילו ללכת, השביל יתקדם אתכם');
+  const guide = () => say(!motion ? 'גררו למטה כדי להתקדם, ולצדדים כדי לפנות' : steps ? 'לכו, והשביל יימשך לאן שתפנו' : 'כוונו את הטלפון לרצפה והתחילו ללכת');
 
-  /* מה קורה על השביל: הגענו לתחנה, או שיש פיצול לפנינו */
+  /* מה קורה על השביל: הגענו לתחנה, יש פיצול לפנינו, או שהשביל לא במסך */
   let lastFork = false, unseen = 0, told = 0;
-  function news({ reached, fork, back, seen, side, visited, total }, dt) {
+  function news({ reached, fork, seen, visited, total }, dt) {
     if (reached) say(visited === total ? `ביקרתם בכל ${total} התחנות!` : `תחנה ${reached.id}. ביקרתם ב-${visited} מתוך ${total}`, 2800);
-    else if (fork && !lastFork && mode && told++ < 2) say(motion || mode === 'ar' ? 'השביל מתפצל. פנו לכיוון שתרצו' : 'השביל מתפצל. גררו לצדדים כדי לפנות', 2600);
-    if (back) say('התרחקתם, אז השביל חזר אליכם', 3000);
-    // השביל לא במסך? אומרים איפה הוא
-    unseen = seen || mode !== 'ar' ? 0 : unseen + dt;
-    if (unseen > 1.5) {
-      unseen = -3;
-      const far = Math.abs(side);
-      say(far < .6 ? 'הטו את הטלפון אל הרצפה כדי לראות את השביל' : far > 2.3 ? 'השביל מאחוריכם. הסתובבו' : side > 0 ? 'השביל משמאלכם. פנו שמאלה' : 'השביל מימינכם. פנו ימינה', 3500);
-    }
+    else if (fork && !lastFork && mode && told++ < 3) say(motion ? 'השביל מתפצל. פנו לכיוון שתרצו' : 'השביל מתפצל. גררו לצדדים כדי לפנות', 2600);
     lastFork = fork;
+    unseen = seen || !mode ? 0 : unseen + dt;
+    if (unseen > 1.5) { unseen = -4; say('הטו את הטלפון אל הרצפה כדי לראות את השביל', 3000); }
   }
 
-  /* מנסים קודם AR. אם הטלפון לא מתאים, פותחים מצלמה רגילה והשביל מתקדם לפי הצעדים */
+  /* שורת המצב בתחתית המסך. לחיצה פותחת את היומן */
+  const VERSION = 7;
+  const state = text => { $('state').textContent = `גרסה ${VERSION} · ${text}`; Log.add('state: ' + (mode || 'opening')); };
+
+  /*
+    קודם המצלמה, כך שרואים את החדר מיד. אחריה מנוע ה-AR מצטרף אליה.
+    אם המנוע נכשל או נעצר, המצלמה נשארת והשביל מתקדם לפי הצעדים. הרקע המאויר מופיע רק כשאין מצלמה בכלל.
+  */
+  let reopened = 0;
   async function openCamera() {
     const w = current;
-    mode = '';
+    AR.close(); Overlay.setPose(null); mode = ''; steady = null;
+    state('פותחים מצלמה');
     $('notice').hidden = true; $('opening').hidden = false; $('retry').disabled = true;
-    let result = await AR.open(follow, () => fallback('lost'));
-    if (result === 'cancelled' || current !== w) return;
-    if (result === 'open') { mode = 'ar'; $('opening').hidden = true; $('again').hidden = false; $('world').classList.add('live'); return; }
-    if (result === 'no-ar') result = await Camera.open(() => fallback('lost'));
+    const result = await Camera.open(cameraLost);
     if (result === 'cancelled' || current !== w) return;
     $('opening').hidden = true;
-    if (result === 'open') { mode = 'screen'; $('world').classList.add('live'); if (!steps) guide(); }
-    else fallback(result);
+    if (result !== 'open') { fallback(result); return; }
+    $('world').classList.add('live'); mode = 'screen'; state('מצלמה, טוענים מעקב');
+    guide();
+    const tracking = await AR.open(Camera.stream, follow, trackingLost);
+    if (current !== w || !Camera.stream) return;
+    if (!tracking) { if (mode === 'screen') trackingLost(); return; }
+    mode = 'ar'; state('מצלמה ומעקב מלא'); $('video').pause();
+  }
+  function trackingLost() {
+    Overlay.setPose(null); mode = 'screen'; state('מצלמה, לפי צעדים');
+    if (Camera.stream) Camera.play(); guide();
+  }
+  function cameraLost() {
+    if (!current) return;
+    if (reopened++ < 3) openCamera(); else fallback('lost');
   }
 
   /* מיקום הטלפון ממנוע ה-AR, בכל תמונה */
-  let steady = false;
+  let steady = null;
   function follow(pose) {
     Overlay.setPose(pose);
-    if (mode === 'ar' && pose.steady === steady && hint) return;
+    if (mode !== 'ar' || pose.steady === steady) return;
     steady = pose.steady;
-    say(steady ? 'השבילים על הרצפה. לכו לאורכם' : 'כוונו את הטלפון לרצפה והזיזו אותו לאט');
+    say(steady ? 'לכו, והשביל יימשך לאן שתפנו' : 'כוונו את הטלפון לרצפה והזיזו אותו לאט');
   }
   function fallback(why) {
     $('world').classList.remove('live');
     AR.close(); Overlay.setPose(null);
-    mode = 'screen'; $('again').hidden = true;
-    if (!steps) guide();
+    mode = 'screen'; state('בלי מצלמה'); guide();
     $('opening').hidden = true;
     $('notice-text').textContent = MESSAGES[why] || MESSAGES.unknown;
     $('notice').hidden = false; $('retry').disabled = false;
   }
 
   function home() {
-    AR.close(); Camera.close(); Steps.stop(); Overlay.stop(); say(''); mode = ''; $('again').hidden = true;
+    AR.close(); Camera.close(); Steps.stop(); Overlay.stop(); say(''); mode = ''; steady = null; reopened = 0; $('log').hidden = true;
     $('world').classList.remove('live');
     const from = current; current = null; depth = 0;
     show('home');
@@ -137,8 +149,8 @@
   }
 
   $('enter').onclick = enter;
-  $('retry').onclick = openCamera;
-  $('again').onclick = () => { Trail.face(); Overlay.refresh(); };
+  $('retry').onclick = () => { reopened = 0; openCamera(); };
+  $('state').onclick = () => { $('log').textContent = Log.text(); $('log').hidden = !$('log').hidden; };
   // גרירה למטה מקדמת על השביל, גם בלי חיישן תנועה
   let finger = null;                                                 // וגרירה לצד פונה
   $('world').addEventListener('pointerdown', e => { finger = e; });

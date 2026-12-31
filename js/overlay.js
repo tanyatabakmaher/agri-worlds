@@ -1,6 +1,6 @@
 /*
   השכבה הקסומה: השבילים, התחנות והחלקיקים. המראה לפי layer שבקובץ data/worlds.js,
-  המפה ומקומנו עליה לפי js/trail.js. כל נקודה על הרצפה מוטלת למסך לפי נקודת המבט.
+  השביל ומקומנו עליו לפי js/trail.js. כל נקודה על הרצפה מוטלת למסך לפי נקודת המבט.
 */
 const Overlay = (() => {
   const canvas = document.getElementById('overlay');
@@ -12,7 +12,7 @@ const Overlay = (() => {
   const RANGE = 7, DETAIL = 5;          // עד איזה מרחק רואים שביל, ועד איזה מרחק מציירים פרטים
 
   let layer = null, W = 0, H = 0, dpr = 1, frame = 0, last = 0, time = 0;
-  let runs = [], pathImage = null, pathPen = null, painted = '', bits = [], sprites = {}, buttons = [];
+  let runs = [], pathImage = null, pathPen = null, bits = [], sprites = {}, buttons = [];
   let ar = false, news = null, lens = null;
 
   /* ---------- עזרים ---------- */
@@ -46,14 +46,14 @@ const Overlay = (() => {
       scale: k[5] * H / 2 / depth, depth
     };
   }
-  /* נקודה על השביל, עם הרוחב והכיוון שלה על המסך. t צובע את העולם מההתחלה עד הסוף */
+  /* נקודה על השביל, עם הרוחב והכיוון שלה על המסך. t מחליף את הצבע לאורך הדרך */
   function ground(p) {
     const mid = project(p.x, 0, p.z);
     if (!mid || mid.depth > RANGE) return null;
     const left = project(p.x + p.tz * HALF, 0, p.z - p.tx * HALF), right = project(p.x - p.tz * HALF, 0, p.z + p.tx * HALF);
     if (!left || !right) return null;
     const w = HALF * mid.scale, side = right.x < left.x ? -1 : 1;
-    return { x: mid.x, y: mid.y, w, nx: side * (right.x - left.x) / 2 / w, ny: side * (right.y - left.y) / 2 / w, u: p.u * GRAIN, depth: mid.depth, t: Math.min(1, Math.max(0, -p.z / 2.8)), fade: Math.min(1, (RANGE - mid.depth) / 2) };
+    return { x: mid.x, y: mid.y, w, nx: side * (right.x - left.x) / 2 / w, ny: side * (right.y - left.y) / 2 / w, u: p.u * GRAIN, depth: mid.depth, t: .5 - .5 * Math.cos(p.u * .6), fade: Math.min(1, (RANGE - mid.depth) / 2) * p.a };
   }
   function buildRuns() {
     runs = [];
@@ -63,7 +63,8 @@ const Overlay = (() => {
         const far = Math.hypot(p.x - Trail.view.position.x, p.z - Trail.view.position.z);
         if (far > 2.5 && i % 2 && i < edge.points.length - 1) return;        // רחוק מספיקות פחות נקודות
         const g = ground(p);
-        if (!g) { run = null; return; }
+        if (!g || g.fade * edge.alpha < .01) { run = null; return; }
+        g.fade *= edge.alpha;
         // בתוך קטע אחד הצדדים לא מתחלפים, גם כשהשביל פונה לעברנו
         if (run) { const b = run[run.length - 1]; if (b.nx * g.nx + b.ny * g.ny < 0) { g.nx *= -1; g.ny *= -1; } }
         if (!run) runs.push(run = []);
@@ -106,12 +107,12 @@ const Overlay = (() => {
   /* צורות לאורך השביל, מהרחוק לקרוב. k קבוע לכל צורה, כך שהיא נשארת עצמה כשמתקרבים */
   function along(gap, fn) {
     const d = gap * HALF, shapes = [], c = Trail.view.position;
-    for (const edge of Trail.edges) for (let k = 0; k * d <= edge.length; k++) {
+    for (const edge of Trail.edges) for (let k = Math.ceil(edge.from / d); k * d <= edge.to; k++) {
       const p = Trail.at(edge, k * d);
       const far = Math.hypot(p.x - c.x, p.z - c.z);
       if (far > DETAIL || (far > 2.5 && gap < 1 && k % 2)) continue;
       const g = ground(p);
-      if (g && g.w > 2 && g.x > -g.w * 2 && g.x < W + g.w * 2 && g.y > -g.w * 2 && g.y < H + g.w * 2) shapes.push([g, k + edge.index * 1000, Math.min(1, (DETAIL - far) / 2)]);
+      if (g && g.w > 2 && g.x > -g.w * 2 && g.x < W + g.w * 2 && g.y > -g.w * 2 && g.y < H + g.w * 2) shapes.push([g, k, Math.min(1, (DETAIL - far) / 2) * g.fade * edge.alpha]);
     }
     for (const [p, k, a] of shapes.sort((a, b) => b[0].depth - a[0].depth)) { fadeShape(a); fn(p, k); }
     fadeShape(1);
@@ -310,16 +311,16 @@ const Overlay = (() => {
   function drawFlow() {
     const blood = layer.path === 'vessel', c = Trail.view.position;
     for (const edge of Trail.edges) {
-      const n = Math.ceil(edge.length / (blood ? .28 : .45));
-      for (let i = 0; i < n; i++) {
-        const q = Trail.at(edge, (i / n * edge.length + time * .22) % edge.length);
+      const gap = blood ? .28 : .45, shift = time * .22;
+      for (let i = Math.ceil((edge.from - shift) / gap); i * gap + shift < edge.to; i++) {
+        const q = Trail.at(edge, i * gap + shift);
         if (Math.hypot(q.x - c.x, q.z - c.z) > DETAIL) continue;
         const p = ground(q);
         if (!p) continue;
         const side = Math.sin(i * 2.4 + time * .5) * (blood ? .45 : .7), s = p.w * (blood ? .3 : .5);
         const img = blood ? sprite('redcell', '#ff5a6c', 16) : sprite('spark', layer.glow, 24);
         ctx.save();
-        ctx.globalAlpha = p.fade;
+        ctx.globalAlpha = p.fade * edge.alpha;
         ctx.translate(p.x + p.nx * p.w * side, p.y + p.ny * p.w * side);
         if (blood) ctx.rotate(i + time * .6);
         ctx.drawImage(img, -s, -s, s * 2, s * 2); ctx.restore();
@@ -344,13 +345,13 @@ const Overlay = (() => {
   }
   function placeStations() {
     for (const { s, el } of buttons) {
-      const p = project(s.x, .09, s.z), seen = p && p.depth < RANGE && p.x > -50 && p.x < W + 50 && p.y > -50 && p.y < H + 50;
+      const p = s.on && s.alpha > .02 && project(s.x, .09, s.z), seen = p && p.depth < RANGE && p.x > -50 && p.x < W + 50 && p.y > -50 && p.y < H + 50;
       el.style.visibility = seen ? '' : 'hidden';
       if (!seen) continue;
       el.style.transform = `translate(${p.x}px,${p.y}px)`;
       el.style.zIndex = Math.round(100 - p.depth * 5);
       el.style.setProperty('--size', Math.min(96, Math.max(18, p.scale * .17)) + 'px');
-      el.style.opacity = Math.min(1, (RANGE - p.depth) / 2);
+      el.style.opacity = Math.min(1, (RANGE - p.depth) / 2) * s.alpha;
       el.classList.toggle('visited', s.visited);
     }
   }
@@ -366,8 +367,7 @@ const Overlay = (() => {
     if (!pathPen) return;
     Trail.update(dt, instant);
     lens = Trail.lens(W / H);
-    const v = Trail.view, now = [v.position.x, v.position.y, v.position.z, v.rotation.x, v.rotation.y, v.rotation.z].map(n => n.toFixed(4)).join();
-    if (now !== painted) { paintPath(); placeStations(); painted = now; }
+    paintPath(); placeStations();
     const status = Trail.check();
     if (status.reached) {
       const b = buttons.find(b => b.s === status.reached);
@@ -396,7 +396,7 @@ const Overlay = (() => {
     W = w; H = h; dpr = Math.min(devicePixelRatio || 1, 1.5);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    [pathImage, pathPen] = sheet(W, H); painted = ''; bits = []; sprites = {};
+    [pathImage, pathPen] = sheet(W, H); bits = []; sprites = {};
     buildFloating();
     if (ar) return;                                // עם AR מציירים יחד עם כל תמונה מהמצלמה
     if (still.matches) draw(0, true);
@@ -406,7 +406,7 @@ const Overlay = (() => {
   /* נקראת בכל תמונה ממנוע ה-AR. null מחזיר לתנועה לפי צעדים */
   function setPose(pose) {
     if (!layer) return;
-    if (ar !== !!pose) { ar = !!pose; Trail.useDevice(pose); layout(); last = performance.now(); }
+    if (ar !== !!pose) { ar = !!pose; Trail.useDevice(pose); if (ar) cancelAnimationFrame(frame); else layout(); last = performance.now(); }
     if (!pose) return;
     Trail.useDevice(pose);
     const now = performance.now(), dt = Math.min(.1, (now - last) / 1000);
@@ -414,7 +414,7 @@ const Overlay = (() => {
     draw(dt);
   }
   /* אחרי צעד, גרירה או פנייה. בלי הנפשה מציירים מיד */
-  function refresh() { painted = ''; if (layer && !ar && still.matches) draw(0, true); }
+  function refresh() { if (layer && !ar && still.matches) draw(0, true); }
 
   function start(world, onNews) {
     stop();
