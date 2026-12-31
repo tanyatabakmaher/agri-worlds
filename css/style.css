@@ -1,0 +1,83 @@
+@font-face{font-family:"Suez One";src:url(../assets/fonts/suez-one-hebrew-400-normal.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;font-display:swap}
+@font-face{font-family:"Suez One";src:url(../assets/fonts/suez-one-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2011-206F;font-display:swap}
+@font-face{font-family:Assistant;font-weight:200 800;src:url(../assets/fonts/assistant-hebrew-wght-normal.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;font-display:swap}
+@font-face{font-family:Assistant;font-weight:200 800;src:url(../assets/fonts/assistant-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2011-206F;font-display:swap}
+
+:root{--ink:#17352c;--soil:#2f6b45;--top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;color-scheme:light;background:var(--soil);color:var(--ink);font:17px/1.5 Assistant,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2,strong{font-family:"Suez One","Frank Ruhl Libre","Times New Roman",serif;font-weight:400;line-height:1.12;text-wrap:balance}
+h1,h2,p,ul{margin:0;padding:0}
+ul{list-style:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+h2:focus{outline:0}
+:focus-visible{outline:4px solid #ffd84a;outline-offset:3px}
+
+/* ---- מסך העולמות ---- */
+#home{min-height:100vh;padding-bottom:calc(40px + var(--bottom))}
+header{position:relative;padding:calc(34px + var(--top)) 20px clamp(112px,24vw,230px);text-align:center;color:#fff;background:url(../assets/hills.svg) 50% 100%/max(100%,520px) auto no-repeat,linear-gradient(#1f6a8f,#3f94b8 70%,#7fc0d6)}
+header h1{font-size:clamp(38px,10.5vw,60px)}
+header p{font-size:19px;font-weight:600;margin-top:6px}
+#worlds{display:grid;gap:14px;padding:4px 16px 0;max-width:1240px;margin:auto}
+#worlds li{display:grid}
+#worlds button{display:grid;grid-template-columns:116px minmax(0,1fr);text-align:start;padding:0;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 5px 0 #1c4a2e;transition:transform .12s,box-shadow .12s}
+#worlds button:active{transform:translateY(4px);box-shadow:0 1px 0 #1c4a2e}
+.art{display:grid;place-items:center;background:var(--color);padding:10px}
+.art img{display:block;width:96px;height:96px}
+.text{display:block;padding:14px 16px 16px;align-self:center}
+.text strong{display:block;font-size:23px;color:var(--color);margin-bottom:4px}
+.text span{display:block;font-size:15.5px;line-height:1.4}
+@media(min-width:640px){
+  #worlds{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px;padding-inline:24px}
+  #worlds button{grid-template-columns:none;grid-template-rows:auto 1fr;text-align:center}
+  .art img{width:136px;height:136px}.art{padding:16px}.text{align-self:start;padding:18px 18px 22px}
+}
+
+/* ---- כפתורים ---- */
+.back{display:inline-flex;align-items:center;gap:4px;min-height:46px;padding:0 10px 0 18px;border-radius:23px;background:#fff;color:var(--ink);font-weight:700;box-shadow:0 2px 8px #0003;flex:none}
+.back svg{width:22px;height:22px}
+svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.primary{min-height:56px;padding:0 28px;border-radius:18px;background:var(--color);color:#fff;font:400 22px "Suez One",serif;box-shadow:0 5px 0 color-mix(in srgb,var(--color),#000 35%)}
+.primary:active{transform:translateY(4px);box-shadow:none}
+.primary:disabled{opacity:.6}
+
+/* ---- מסך קצר ---- */
+#intro{min-height:100vh;min-height:100dvh;background:var(--color);display:flex;flex-direction:column}
+#intro .back{position:absolute;z-index:1;top:calc(14px + var(--top));inset-inline-start:16px}
+.hero{flex:1 0 auto;display:grid;place-items:center;padding:calc(72px + var(--top)) 16px 20px}
+.hero img{width:min(56vw,30vh,280px);height:auto;aspect-ratio:1}
+.sheet{background:#fff;border-radius:30px 30px 0 0;padding:26px max(22px,calc(50vw - 270px)) calc(26px + var(--bottom));display:grid;gap:14px}
+.sheet h2{font-size:32px;color:var(--color)}
+.notes{display:grid;gap:12px;padding:14px;border-radius:18px;background:var(--tint)}
+.notes li{display:flex;gap:12px;font-size:16px;line-height:1.42}
+.notes svg{width:28px;height:28px;color:var(--color)}
+.sheet .primary{width:100%;margin-top:4px}
+
+/* ---- בתוך העולם ---- */
+body[data-screen=world]{overflow:hidden}
+#world{position:fixed;inset:0;overflow:hidden;background:var(--color);user-select:none;-webkit-user-select:none}
+#backdrop,#video,#tint,#overlay{position:absolute;inset:0;width:100%;height:100%}
+#backdrop,#video{object-fit:cover}
+#video{opacity:0;transition:opacity .5s}
+.live #video{opacity:1}
+#tint{opacity:.55;background:radial-gradient(ellipse at 50% 45%,transparent 45%,var(--color) 125%)}
+.bar{position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(14px + var(--top)) 16px 0}
+.bar h2{font-size:21px;color:#fff;background:var(--color);padding:9px 16px 10px;border-radius:18px;text-align:center}
+#stations{position:absolute;inset:0;direction:ltr}
+.station{position:absolute;width:72px;height:72px;margin:-36px;padding:0;background:none;border-radius:50%;display:grid;place-items:center}
+.station i{position:relative;width:var(--size);height:var(--size);border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff 22%,var(--glow) 75%);border:3px solid #fff;box-shadow:0 2px 6px #0006}
+.station i::before,.station i::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:3px solid var(--glow);animation:ring 2.4s var(--wait) infinite ease-out}
+.station i::before{border:0;inset:-90%;background:radial-gradient(circle,var(--glow),transparent 65%);opacity:.6;animation:pulse 2.4s var(--wait) infinite ease-in-out;z-index:-1}
+.station i{isolation:isolate}
+.soon{position:absolute;bottom:62px;background:#fff;color:var(--ink);font:400 20px/1 "Suez One",serif;padding:11px 18px 12px;border-radius:16px;box-shadow:0 4px 12px #0005;white-space:nowrap}
+.soon:empty{display:none}
+.soon::after{content:"";position:absolute;left:50%;bottom:-6px;width:14px;height:14px;margin-left:-7px;background:#fff;transform:rotate(45deg)}
+#opening,#notice{position:absolute;inset:auto 16px calc(18px + var(--bottom));max-width:480px;margin-inline:auto;background:#fff;border-radius:20px;padding:14px 18px;font-size:16px;line-height:1.4;box-shadow:0 4px 16px #0005}
+#notice{display:flex;align-items:center;gap:14px}
+#notice .primary{min-height:48px;padding:0 16px;font-size:18px;border-radius:14px;flex:none;box-shadow:none}
+@keyframes ring{from{transform:scale(1);opacity:1}to{transform:scale(2.3);opacity:0}}
+@keyframes pulse{50%{transform:scale(1.2);opacity:.85}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}.station i::after{display:none}}
+@media(max-width:400px){.bar h2{font-size:18px}.back{padding-inline:8px 14px;font-size:16px}}
