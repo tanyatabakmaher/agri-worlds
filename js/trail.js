@@ -39,12 +39,14 @@ const Trail = (() => {
     // האלמנטים עומדים משני צדי השבילים, במקומות קבועים, ואף פעם לא על שביל
     const kinds = world.layer.elements, room = (x, at, half) => [null, ...FORKS].every(f => [-.4, 0, .4].every(d => Math.abs(x - pathX(f, at + d)) > half));
     let n = 0;
+    const turns = {};                    // כמה אלמנטים כבר הונחו בכל אזור
+    const zoneAt = at => .5 - .5 * Math.cos(at * 2 * Math.PI / LENGTH) < .5 ? 'cold' : 'hot';   // כמו צבעי השביל
     const put = (r, at, side) => {
-      const e = kinds[n % kinds.length], half = e.size * .42, wide = .42 + half + (n * 7 % 5) * .11;
+      const zone = kinds[0].zone && zoneAt(at), some = zone ? kinds.filter(k => k.zone === zone) : kinds, e = some[(turns[zone] || 0) % some.length], half = e.size * .42, wide = .42 + half + (n * 7 % 5) * .11;
       const x = pathX(r, at) + side * wide;
       if (!room(x, at, half + .24) || stations.some(t => Math.abs(t.s - at) < .5 && Math.abs(t.x - x) < half + .3)) return;
-      elements.push({ kind: e.kind, size: e.size, lift: e.float ? .35 + (n * 5 % 7) * .16 : 0, float: !!e.float, x, s: at, phase: n * 1.7 });
-      n++;
+      elements.push({ kind: e.kind, name: e.name, size: e.size, lift: e.float ? .35 + (n * 5 % 7) * .16 : 0, float: !!e.float, x, s: at, phase: n * 1.7 });
+      n++; turns[zone] = (turns[zone] || 0) + 1;
     };
     for (let at = 1; at < LENGTH; at += 1.05) { const side = Math.round(at / 1.05) % 2 ? 1 : -1; put(null, at, side); put(null, at + .5, -side); }
     for (const f of FORKS) for (let at = f.from + 2.6; at < f.to - 2; at += 1.1) { put(f, at, f.side); put(f, at + .5, -f.side); }

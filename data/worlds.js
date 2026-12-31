@@ -12,7 +12,8 @@
     path      furrows | ice-fire | wind | vessel | bubbles | folds | helix
     colors    צבעי השביל, מהקרוב לרחוק
     glow      צבע הנקודות הזוהרות
-    elements  מה עומד לצד השביל, לפי הסדר. kind הוא קובץ ב-assets/elements, size גובה במטרים, float: מרחף
+    elements  מה עומד לצד השביל, לפי הסדר. kind הוא קובץ ב-assets/elements, name השם שמופיע עליו מקרוב,
+              size גובה במטרים, float: מרחף, zone: cold או hot, לחלק הקר או החם של השביל (לא חובה)
     tube      צבעי הדופן השקופה, בעולמות שהולכים בתוך צינור (לא חובה)
     particles kind: leaf | spark | snow | feather | wind | redcell | cell | antibody |
                     air | bubble | grain | drop | egg | swimmer | star
@@ -29,7 +30,19 @@ const WORLDS = [
     color: '#2f7a3c', tint: '#d5efc4',
     layer: {
       path: 'furrows', colors: ['#7a4a26', '#5fa845', '#c6e86a'], glow: '#ffd84a',
-      elements: [{ kind: 'tree', size: 1.5 }, { kind: 'sunflower', size: .6 }, { kind: 'wheat', size: .65 }, { kind: 'tractor', size: .95 }, { kind: 'sprout', size: .4 }, { kind: 'basket', size: .45 }, { kind: 'sunflower', size: .7 }, { kind: 'tree', size: 1.3 }, { kind: 'wheat', size: .55 }],
+      elements: [
+        { kind: 'malthus', name: 'תאוריית מלתוס', size: .7 },
+        { kind: 'wheat', name: 'זן חיטה משופר', size: .7 },
+        { kind: 'tractor', name: 'מיכון חקלאי', size: .95 },
+        { kind: 'npk', name: 'דשן NPK', size: .55 },
+        { kind: 'drip', name: 'השקיה בטפטוף', size: .65 },
+        { kind: 'pest', name: 'הדברת מזיקים', size: .6 },
+        { kind: 'layer', name: 'תרנגולת מטילה', size: .6 },
+        { kind: 'animalfood', name: 'מזון מן החי', size: .55 },
+        { kind: 'truck', name: 'הובלה בקירור', size: .9 },
+        { kind: 'methane', name: 'פליטת מתאן מהעיכול', size: 1.1 },
+        { kind: 'greenhouse', name: 'אפקט החממה', size: .65, float: true }
+      ],
       particles: [
         { kind: 'leaf', count: 14, move: 'fall', colors: ['#8fd44f', '#4fa544', '#d6ec6c'] },
         { kind: 'spark', count: 22, move: 'rise', colors: ['#ffe27a', '#fff6c8'] }
@@ -44,7 +57,21 @@ const WORLDS = [
     color: '#bf4d16', tint: '#ffe0b5',
     layer: {
       path: 'ice-fire', colors: ['#7fd4ff', '#d6f3ff', '#ffc36b', '#ff6a1f'], glow: '#ffb347',
-      elements: [{ kind: 'cow', size: 1.05 }, { kind: 'ice', size: .7 }, { kind: 'thermo-cold', size: .6 }, { kind: 'lizard', size: .6 }, { kind: 'flame', size: .55 }, { kind: 'hen', size: .5 }, { kind: 'thermo-hot', size: .6 }, { kind: 'ice', size: .5 }, { kind: 'lizard', size: .5 }, { kind: 'flame', size: .7 }],
+      elements: [
+        { kind: 'hen-fluff', name: 'סימור נוצות', size: .6, zone: 'cold' },
+        { kind: 'thermo-cold', name: 'טמפרטורה נמוכה', size: .6, zone: 'cold' },
+        { kind: 'dog-curl', name: 'התכרבלות', size: .7, zone: 'cold' },
+        { kind: 'vessel-narrow', name: 'כיווץ כלי דם בעור', size: .55, float: true, zone: 'cold' },
+        { kind: 'huddle', name: 'הצטופפות', size: .6, zone: 'cold' },
+        { kind: 'frog', name: 'פויקילותרמי: צפרדע', size: .45, zone: 'cold' },
+        { kind: 'dog-pant', name: 'הלחתה', size: .8, zone: 'hot' },
+        { kind: 'thermo-hot', name: 'טמפרטורה גבוהה', size: .6, zone: 'hot' },
+        { kind: 'cow-sweat', name: 'הזעה', size: 1.1, zone: 'hot' },
+        { kind: 'vessel-wide', name: 'הרחבת כלי דם בעור', size: .55, float: true, zone: 'hot' },
+        { kind: 'hen-wings', name: 'פריסת כנפיים', size: .65, zone: 'hot' },
+        { kind: 'lizard', name: 'פויקילותרמי: לטאה', size: .65, zone: 'hot' },
+        { kind: 'drink', name: 'שתיית מים', size: .8, zone: 'hot' }
+      ],
       particles: [
         { kind: 'snow', count: 30, move: 'fall', colors: ['#ffffff', '#cdefff'], from: .4, to: 1 },
         { kind: 'spark', count: 30, move: 'rise', colors: ['#ff8a2a', '#ffd35c', '#ff5a2a'], from: 0, to: .58 }
@@ -59,7 +86,20 @@ const WORLDS = [
     color: '#1f6f93', tint: '#cdeaf6',
     layer: {
       path: 'wind', colors: ['#bff0ff', '#4fc0ea', '#ffc36b'], glow: '#7fe3ff',
-      elements: [{ kind: 'barn', size: 1.4 }, { kind: 'fan', size: .8 }, { kind: 'hen', size: .45 }, { kind: 'sprinkler', size: .75 }, { kind: 'shade', size: 1.2 }, { kind: 'trough', size: .65 }, { kind: 'cow', size: 1.0 }, { kind: 'fan', size: .65 }],
+      elements: [
+        { kind: 'coop-open', name: 'לול קונבנציונלי', size: 1.3 },
+        { kind: 'fan', name: 'מאוורר', size: .7 },
+        { kind: 'shade-net', name: 'רשת צל', size: 1 },
+        { kind: 'drinker', name: 'מים קרים', size: .5 },
+        { kind: 'neutral', name: 'טמפרטורה תרמונטרלית', size: .6 },
+        { kind: 'coop-closed', name: 'לול מבוקר אקלים', size: 1.35 },
+        { kind: 'pad', name: 'מזרון לח', size: .8 },
+        { kind: 'light', name: 'תאורה', size: .45, float: true },
+        { kind: 'roof-spray', name: 'המטרה עקיפה', size: 1.1 },
+        { kind: 'heater', name: 'חימום אפרוחים', size: .75 },
+        { kind: 'shade-tree', name: 'עץ צל', size: 1.4 },
+        { kind: 'feeder', name: 'תזונה מותאמת', size: .5 }
+      ],
       particles: [
         { kind: 'wind', count: 9, move: 'side', colors: ['#ffffff', '#a8e6fb'] },
         { kind: 'feather', count: 13, move: 'fall', colors: ['#ffffff', '#ffe3b0', '#f3b06a'] }
@@ -74,7 +114,19 @@ const WORLDS = [
     color: '#13735c', tint: '#d0f0e2',
     layer: {
       path: 'vessel', colors: ['#c4203c', '#e8415a', '#ff8d93'], glow: '#7dffd4',
-      elements: [{ kind: 'redcell', size: .42, float: true }, { kind: 'whitecell', size: .62, float: true }, { kind: 'virus', size: .42, float: true }, { kind: 'antibody', size: .4, float: true }, { kind: 'redcell', size: .5, float: true }, { kind: 'bacteria', size: .46, float: true }, { kind: 'platelet', size: .3, float: true }, { kind: 'redcell', size: .36, float: true }, { kind: 'antibody', size: .34, float: true }],
+      elements: [
+        { kind: 'skin', name: 'העור: קו הגנה ראשון', size: .6, float: true },
+        { kind: 'redcell', name: 'כדורית דם אדומה', size: .36, float: true },
+        { kind: 'bacteria', name: 'חיידק', size: .42, float: true },
+        { kind: 'neutrophil', name: 'נויטרופיל', size: .5, float: true },
+        { kind: 'macrophage', name: 'מאקרופאג בולע חיידק', size: .68, float: true },
+        { kind: 'virus', name: 'וירוס', size: .36, float: true },
+        { kind: 'bcell', name: 'תא B מייצר נוגדנים', size: .6, float: true },
+        { kind: 'antibody', name: 'נוגדן נקשר לאנטיגן', size: .48, float: true },
+        { kind: 'tcell', name: 'תא T משמיד תא נגוע', size: .62, float: true },
+        { kind: 'vax-active', name: 'חיסון פעיל', size: .5, float: true },
+        { kind: 'vax-passive', name: 'חיסון סביל', size: .5, float: true }
+      ],
       tube: ['#a81d35', '#ff8a94'],
       particles: [
         { kind: 'cell', count: 9, move: 'drift', colors: ['#c9fff0', '#e8f4ff', '#8ff0cf'] },
@@ -90,7 +142,17 @@ const WORLDS = [
     color: '#4150a3', tint: '#dde2fb',
     layer: {
       path: 'bubbles', colors: ['#ff9ea6', '#c9b6ff', '#8fd8ff'], glow: '#9fe8ff',
-      elements: [{ kind: 'alveoli', size: .85 }, { kind: 'oxygen', size: .36, float: true }, { kind: 'co2', size: .4, float: true }, { kind: 'lungs', size: .7, float: true }, { kind: 'oxygen', size: .3, float: true }, { kind: 'breeze', size: .6, float: true }, { kind: 'alveoli', size: .65 }, { kind: 'co2', size: .34, float: true }, { kind: 'oxygen', size: .4, float: true }],
+      elements: [
+        { kind: 'nose', name: 'נחיריים', size: .55, float: true },
+        { kind: 'oxygen', name: 'חמצן', size: .34, float: true },
+        { kind: 'trachea', name: 'קנה הנשימה והסמפונות', size: .65, float: true },
+        { kind: 'lungs', name: 'ריאות וסרעפת', size: .72, float: true },
+        { kind: 'inhale', name: 'שאיפה: הסרעפת יורדת', size: .65, float: true },
+        { kind: 'alveoli', name: 'נאדיות עטופות נימי דם', size: .68, float: true },
+        { kind: 'exchange', name: 'חילוף גזים', size: .65, float: true },
+        { kind: 'co2', name: 'פחמן דו-חמצני', size: .38, float: true },
+        { kind: 'exhale', name: 'נשיפה: הסרעפת עולה', size: .65, float: true }
+      ],
       tube: ['#d9808e', '#ffffff'],
       particles: [
         { kind: 'air', count: 16, move: 'rise', colors: ['#4db4f0', '#a3b3bd', '#4db4f0'] },
@@ -106,7 +168,21 @@ const WORLDS = [
     color: '#9c5410', tint: '#fbe6bd',
     layer: {
       path: 'folds', colors: ['#d9646c', '#f58f8c', '#ffc2a3'], glow: '#ffe066',
-      elements: [{ kind: 'villi', size: .75 }, { kind: 'corn', size: .5, float: true }, { kind: 'enzyme', size: .42, float: true }, { kind: 'acid', size: .3, float: true }, { kind: 'stomach', size: .7, float: true }, { kind: 'apple', size: .4, float: true }, { kind: 'villi', size: .6 }, { kind: 'bacteria', size: .36, float: true }, { kind: 'enzyme', size: .34, float: true }],
+      elements: [
+        { kind: 'mouth', name: 'פה: לעיסה ורוק', size: .6, float: true },
+        { kind: 'esophagus', name: 'ושט', size: .6, float: true },
+        { kind: 'stomach', name: 'קיבה', size: .65, float: true },
+        { kind: 'acid', name: 'חומצת קיבה', size: .32, float: true },
+        { kind: 'enzyme', name: 'אנזים מפרק מזון', size: .45, float: true },
+        { kind: 'liver', name: 'כבד וכיס מרה', size: .6, float: true },
+        { kind: 'pancreas', name: 'לבלב', size: .58, float: true },
+        { kind: 'villi', name: 'סיסי המעי הדק', size: .7 },
+        { kind: 'protein', name: 'חלבון וחומצות אמינו', size: .52, float: true },
+        { kind: 'starch', name: 'עמילן וגלוקוז', size: .52, float: true },
+        { kind: 'lipid', name: 'טריגליצריד', size: .48, float: true },
+        { kind: 'minerals', name: 'מים ומינרלים', size: .46, float: true },
+        { kind: 'colon', name: 'מעי גס', size: .62, float: true }
+      ],
       tube: ['#b04a4a', '#ffc2b0'],
       particles: [
         { kind: 'grain', count: 20, move: 'fall', colors: ['#f2b440', '#e58a3a', '#8fc95a'] },
@@ -122,7 +198,19 @@ const WORLDS = [
     color: '#a93360', tint: '#ffdbe2',
     layer: {
       path: 'helix', colors: ['#ff5f8f', '#ffd06b', '#c79bff'], glow: '#ffb3cf',
-      elements: [{ kind: 'egg', size: .5 }, { kind: 'chromosome', size: .55, float: true }, { kind: 'sperm', size: .42, float: true }, { kind: 'chick', size: .45 }, { kind: 'ovum', size: .5, float: true }, { kind: 'embryo', size: .6 }, { kind: 'sperm', size: .36, float: true }, { kind: 'chromosome', size: .45, float: true }, { kind: 'chick', size: .4 }],
+      elements: [
+        { kind: 'hormones', name: 'היפותלמוס והיפופיזה', size: .6, float: true },
+        { kind: 'ovary', name: 'שחלה: זקיקים וגופיף צהוב', size: .55, float: true },
+        { kind: 'ovum', name: 'ביצית', size: .45, float: true },
+        { kind: 'testis', name: 'אשך', size: .52, float: true },
+        { kind: 'sperm', name: 'תא זרע', size: .42, float: true },
+        { kind: 'fertilize', name: 'הפריה', size: .56, float: true },
+        { kind: 'division', name: 'ביצית מופרית מתחלקת', size: .55, float: true },
+        { kind: 'uterus', name: 'קרני הרחם אצל הכלבה', size: .65, float: true },
+        { kind: 'fetus', name: 'עובר ברחם', size: .55, float: true },
+        { kind: 'puppy', name: 'גור שזה עתה נולד', size: .55 },
+        { kind: 'ivf', name: 'הפריה חוץ גופית', size: .5 }
+      ],
       particles: [
         { kind: 'egg', count: 7, move: 'drift', colors: ['#ffd98a', '#ffb7c8'] },
         { kind: 'swimmer', count: 13, move: 'side', colors: ['#ffffff', '#ffe3ee'] },

@@ -9,6 +9,7 @@ const Overlay = (() => {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const TAU = Math.PI * 2;
   const HALF = .19;                       // חצי רוחב השביל, במטרים
+  const NAMES = 4.2, NAME_LOW = 125;      // מאיזה מרחק מופיע שם של אלמנט, וכמה מקום להשאיר לכפתורים
   const RANGE = 15, DETAIL = 9;           // עד איזה מרחק רואים שביל, ועד איזה מרחק מציירים פרטים
 
   let layer = null, W = 0, H = 0, dpr = 1, frame = 0, last = 0, time = 0;
@@ -264,7 +265,7 @@ const Overlay = (() => {
     }
   }
   function drawElements() {
-    const seen = [];
+    const seen = [], names = [];
     for (const e of Trail.elements) {
       const d = Trail.distance(e.s);
       if (d < .5 || d > RANGE - 1 || !art[e.kind]) continue;
@@ -280,6 +281,26 @@ const Overlay = (() => {
       ctx.beginPath(); ctx.ellipse(foot.x, foot.y, s * .36, s * .36 * Math.max(.12, Trail.view.position.y / Math.hypot(Trail.view.position.y, d)), 0, 0, TAU); ctx.fill();
       ctx.globalAlpha = alpha;
       ctx.drawImage(art[e.kind], up.x - s / 2, up.y - s * .98, s, s);
+      if (e.name && d < NAMES) names.push({ text: e.name, d, x: up.x, y: up.y, alpha: alpha * Math.min(1, (NAMES - d) / .8) });
+    }
+    ctx.globalAlpha = 1;
+    drawNames(names.reverse());
+  }
+  /* שם בתחתית כל אלמנט קרוב. הקרוב ביותר קודם, ושם שהיה מכסה שם אחר לא מצויר */
+  function drawNames(names) {
+    const taken = [];
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
+    for (const { text, d, x, y, alpha } of names) {
+      const px = Math.round(Math.min(17, Math.max(13, 34 / d)));
+      ctx.font = `700 ${px}px Assistant, Arial, sans-serif`;
+      const w = ctx.measureText(text).width + px * 1.1, h = px * 1.7;
+      if (x < 0 || x > W) continue;
+      const cx = Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, x)), cy = Math.min(H - NAME_LOW, y);
+      if (taken.some(t => Math.abs(t.x - cx) < (t.w + w) / 2 + 4 && Math.abs(t.y - cy) < (t.h + h) / 2 + 3)) continue;
+      taken.push({ x: cx, y: cy, w, h });
+      ctx.globalAlpha = alpha; ctx.fillStyle = 'rgba(255,253,246,.94)';
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2) : ctx.rect(cx - w / 2, cy - h / 2, w, h); ctx.fill();
+      ctx.fillStyle = '#1f3a36'; ctx.fillText(text, cx, cy + px * .06);
     }
     ctx.globalAlpha = 1;
   }
