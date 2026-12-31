@@ -14,7 +14,7 @@ const Overlay = (() => {
 
   let layer = null, W = 0, H = 0, dpr = 1, frame = 0, last = 0, time = 0;
   let runs = [], pathImage = null, pathPen = null, bits = [], sprites = {}, buttons = [];
-  let news = null, lens = null, facing = null;   // facing: המבט שלפיו מציירים עכשיו, של השביל או של העיניים
+  let news = null, lens = null, facing = null, from = null;   // לאן ומאיפה מסתכלים בציור הנוכחי: המבט על השביל מסתובב סביב הרגליים, וכל השאר סביב העיניים
   const art = {};                         // איורי האלמנטים, אחרי שנטענו
 
   /* ---------- עזרים ---------- */
@@ -35,17 +35,15 @@ const Overlay = (() => {
 
   /* ---------- מהרצפה למסך ---------- */
   function project(x, y, z) {
-    const c = Trail.view.position, q = facing, k = lens;
+    const c = from, q = facing, k = lens;
     x -= c.x; y -= c.y; z -= c.z;
     // סיבוב הפוך לסיבוב הטלפון
     const a = -q.x, b = -q.y, d = -q.z, tx = 2 * (b * z - d * y), ty = 2 * (d * x - a * z), tz = 2 * (a * y - b * x);
     const vx = x + q.w * tx + b * tz - d * ty, vy = y + q.w * ty + d * tx - a * tz, vz = z + q.w * tz + a * ty - b * tx;
     const depth = -vz;
     if (depth < .15) return null;
-    // השביל מתעקל לצד שאליו פונים: מתחת לרגליים כמעט לא, ורחוק יותר
-    const bend = q === Trail.view.path ? Trail.view.sway * depth * depth / (depth + 2.5) : 0;
     return {
-      x: ((k[0] * (vx + bend) + k[4] * vy + k[8] * vz) / depth + 1) / 2 * W,
+      x: ((k[0] * vx + k[4] * vy + k[8] * vz) / depth + 1) / 2 * W,
       y: (1 - (k[1] * vx + k[5] * vy + k[9] * vz) / depth) / 2 * H,
       scale: k[5] * H / 2 / depth, depth
     };
@@ -54,11 +52,11 @@ const Overlay = (() => {
      m הוא כמה פיקסלים במטר, ו-q כמה הרצפה נראית מעוכה מהזווית הזאת */
   function ground(p) {
     const mid = project(p.x, 0, p.z);
-    if (!mid || mid.depth > RANGE) return null;
+    if (!mid || mid.depth > RANGE || mid.depth < .5) return null;   // ממש ליד העדשה הכול נמתח, ולכן לא מציירים שם
     const left = project(p.x + p.tz * HALF, 0, p.z - p.tx * HALF), right = project(p.x - p.tz * HALF, 0, p.z + p.tx * HALF);
     if (!left || !right) return null;
-    const w = HALF * mid.scale, side = right.x < left.x ? -1 : 1;
-    return { x: mid.x, y: mid.y, w, nx: side * (right.x - left.x) / 2 / w, ny: side * (right.y - left.y) / 2 / w, u: p.u, m: mid.scale, q: Math.min(1, Trail.view.position.y / Math.hypot(Trail.view.position.y, p.x - Trail.view.position.x, p.z - Trail.view.position.z)), depth: mid.depth, t: .5 - .5 * Math.cos(p.u * TAU / Trail.LENGTH), skin: p.skin, fade: p.a };
+    const w = HALF * mid.scale;
+    return { x: mid.x, y: mid.y, w, nx: (right.x - left.x) / 2 / w, ny: (right.y - left.y) / 2 / w, u: p.u, m: mid.scale, q: from.y / Math.hypot(from.y, p.x - from.x, p.z - from.z), depth: mid.depth, t: .5 - .5 * Math.cos(p.u * TAU / Trail.LENGTH), skin: p.skin, fade: p.a };
   }
   function buildRuns() {
     runs = [];
@@ -68,8 +66,6 @@ const Overlay = (() => {
         const g = ground(p);
         if (!g || g.fade * edge.alpha < .01) { run = null; return; }
         g.fade *= edge.alpha;
-        // בתוך קטע אחד הצדדים לא מתחלפים, גם כשהשביל פונה לעברנו
-        if (run) { const b = run[run.length - 1]; if (b.nx * g.nx + b.ny * g.ny < 0) { g.nx *= -1; g.ny *= -1; } }
         if (!run) runs.push(run = []);
         run.push(g);
       });
@@ -236,9 +232,9 @@ const Overlay = (() => {
     if (!t) return;
     ctx.lineJoin = 'round';
     const rings = [];
-    for (let i = Math.ceil((c - 5) / every); i * every < c + RANGE; i++) rings.push([Math.abs(i * every - c), i * every]);
+    for (let i = Math.ceil((c - RANGE) / every); i * every < c + RANGE; i++) rings.push([Math.abs(i * every - c), i * every]);
     for (const [far, at] of rings.sort((a, b) => b[0] - a[0])) {
-      const { x, r } = Trail.tube(at), alpha = Math.min(1, ((at > c ? RANGE : 5) - far) / (at > c ? 6 : 2), (far - .6) / 1.2);
+      const { x, r } = Trail.tube(at), alpha = Math.min(1, (RANGE - far) / 6, (far - .6) / 1.2);
       if (alpha <= 0) continue;
       // כשמסתכלים הצידה רק חלק מהטבעת נמצא לפנינו, ומציירים רק אותו
       const parts = []; let part = null;
@@ -457,7 +453,7 @@ const Overlay = (() => {
   function draw(dt) {
     if (!pathPen) return;
     Trail.update(dt);
-    lens = Trail.lens(W / H); facing = Trail.view.path;
+    lens = Trail.lens(W / H); facing = Trail.view.path; from = Trail.view.stand;
     paintPath(); placeStations();
     const status = Trail.check();
     if (status.reached) {
@@ -467,12 +463,14 @@ const Overlay = (() => {
     }
     news?.(status);
     ctx.clearRect(0, 0, W, H);
+    facing = Trail.view.rotation; from = Trail.view.position;
     drawTube();
     ctx.globalAlpha = .94;                         // קצת שקוף, כדי שהשביל ישתלב ברצפה האמיתית
     ctx.drawImage(pathImage, 0, 0, W, H);
     ctx.globalAlpha = 1;
+    facing = Trail.view.path; from = Trail.view.stand;
     drawFlow();
-    facing = Trail.view.rotation;                  // מכאן והלאה: מה שזז עם המבט
+    facing = Trail.view.rotation; from = Trail.view.position;
     drawElements(); drawFloating(still.matches ? 0 : dt);
   }
   function tick(now) {
