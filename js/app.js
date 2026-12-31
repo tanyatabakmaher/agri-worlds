@@ -90,7 +90,7 @@
   }
 
   /* שורת המצב בתחתית המסך. לחיצה פותחת את היומן */
-  const VERSION = 17;
+  const VERSION = 18;
   const state = text => { $('state').textContent = `גרסה ${VERSION} · ${text}`; Log.add('state: ' + text); };
 
   /* הרקע הוא תמיד המצלמה. הרקע המאויר מופיע רק כשאי אפשר לפתוח אותה */
