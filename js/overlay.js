@@ -1,4 +1,7 @@
-/* השכבה הקסומה: שביל, נקודות זוהרות וחלקיקים. הכול מצויר לפי layer שבקובץ data/worlds.js */
+/*
+  השכבה הקסומה: שביל, נקודות זוהרות וחלקיקים. הכול מצויר לפי layer שבקובץ data/worlds.js.
+  השביל אינסופי. walked הוא המרחק שהלכנו עליו, וכל מה שעל השביל מצויר לפי מקומו ביחס אליו.
+*/
 const Overlay = (() => {
   const canvas = document.getElementById('overlay');
   const holder = document.getElementById('stations');
@@ -7,7 +10,12 @@ const Overlay = (() => {
   const TAU = Math.PI * 2;
 
   let layer = null, W = 0, H = 0, dpr = 1, frame = 0, last = 0, time = 0;
-  let line = [], pathImage = null, bits = [], sprites = {};
+  let line = [], pathImage = null, pathPen = null, bits = [], sprites = {}, stations = [];
+  let walked = 0, target = 0, speed = 0, painted = -1;
+
+  const HORIZON = .124, NEAR = 1.06, FAR = 1.53;   // גבהים במסך, ועומק השביל שרואים
+  const STEP = .07;                                // כמה מתקדמים בצעד אחד
+  const SPACING = .42, FIRST = .62, REACHED = .36; // מרחק בין נקודות, הראשונה, ומתי מגיעים אליה
 
   /* ---------- עזרים ---------- */
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -26,29 +34,24 @@ const Overlay = (() => {
   }
 
   /* ---------- גאומטריה של השביל ---------- */
-  function buildLine() {
-    const p = layer.trail.map(([x, y]) => [x * W, y * H]), pts = [];
-    for (let i = 0; i < p.length - 1; i++) {
-      const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], d = p[i + 2] || c;
-      for (let s = 0; s < 24; s++) {
-        const t = s / 24;
-        pts.push([0, 1].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3)));
-      }
-    }
-    pts.push(p[p.length - 1]);
-    const n = pts.length - 1, base = Math.min(W, H * .62);
-    line = pts.map(([x, y], i) => {
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      return { x, y, nx: -(b[1] - a[1]) / len, ny: (b[0] - a[0]) / len, w: base * (.135 - .1 * i / n), t: i / n };
-    });
+  /* נקודה על השביל במרחק z לפנינו. u הוא המקום הקבוע שלה בעולם, t הוא 0 קרוב ו-1 רחוק */
+  function point(z) {
+    const p = Math.exp(-z), u = walked + z, b = layer.bend, base = Math.min(W, H * .62);
+    const wave = Math.sin(u * b.turns + b.start) + .3 * Math.sin(u * b.turns * 1.7 + b.start * 2);
+    const swing = b.size * p ** .45 * Math.min(1, .45 + Math.max(0, z) * 1.6);
+    return { x: W * .5 + wave * swing * base, y: (HORIZON + (NEAR - HORIZON) * p) * H, w: base * .135 * p, z, u, t: (1 - p) / (1 - Math.exp(-FAR)) };
   }
-  function at(t) {
-    const x = Math.min(Math.max(t, 0), 1) * (line.length - 1), i = Math.min(Math.floor(x), line.length - 2), f = x - i, a = line[i], b = line[i + 1], o = {};
-    for (const k in a) o[k] = a[k] + (b[k] - a[k]) * f;
+  function withNormal(z) {
+    const a = point(z - .01), b = point(z + .01), o = point(z), len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    o.nx = -(b.y - a.y) / len; o.ny = (b.x - a.x) / len;
     return o;
   }
+  function buildLine() {
+    line = [];
+    for (let i = 0; i <= 60; i++) line.push(withNormal(-.05 + (FAR + .05) * i / 60));
+  }
 
-  /* ---------- ציור השביל (פעם אחת, לתמונה מוכנה) ---------- */
+  /* ---------- ציור השביל (מחדש רק כשמתקדמים) ---------- */
   function ribbon(g, scale, alpha, shade) {
     for (let i = 0; i < line.length - 1; i++) {
       const a = line[i], b = line[i + 1], c = shade ? shade(a.t) : blend(layer.colors, a.t);
@@ -69,18 +72,21 @@ const Overlay = (() => {
       g.strokeStyle = typeof color === 'function' ? color(a.t) : color;
       g.lineWidth = Math.max(.8, a.w * width);
       g.beginPath();
-      g.moveTo(a.x + a.nx * a.w * o(a.t), a.y + a.ny * a.w * o(a.t));
-      g.lineTo(b.x + b.nx * b.w * o(b.t), b.y + b.ny * b.w * o(b.t));
+      g.moveTo(a.x + a.nx * a.w * o(a), a.y + a.ny * a.w * o(a));
+      g.lineTo(b.x + b.nx * b.w * o(b), b.y + b.ny * b.w * o(b));
       g.stroke();
     }
   }
-  /* צעדים לאורך השביל שמצטופפים ככל שהוא מתרחק */
+  /* צורות לאורך השביל, מהרחוק לקרוב. k קבוע לכל צורה, כך שהיא נשארת עצמה כשמתקרבים */
   function along(gap, fn) {
-    let d = 0, next = 0, k = 0;
-    for (let i = 1; i < line.length; i++) {
-      d += Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y);
-      if (d >= next) { fn(line[i], k++); next = d + line[i].w * gap; }
-    }
+    const d = gap * Math.min(W, H * .62) * .135 / ((NEAR - HORIZON) * H);
+    for (let k = Math.floor((walked + FAR) / d); k >= Math.max(0, Math.ceil((walked - .12) / d)); k--) fn(withNormal(k * d - walked), k);
+  }
+  function halo(g, scale, alpha) {
+    g.fillStyle = rgba(layer.glow, alpha); g.beginPath();
+    for (const p of line) g.lineTo(p.x + p.nx * p.w * scale, p.y + p.ny * p.w * scale);
+    for (const p of [...line].reverse()) g.lineTo(p.x - p.nx * p.w * scale, p.y - p.ny * p.w * scale);
+    g.fill();
   }
   function blob(g, x, y, rx, ry, r, sides) {
     const start = r() * TAU;
@@ -109,24 +115,23 @@ const Overlay = (() => {
       });
     },
     'ice-fire'(g) {
-      const r = noise(11);
       ribbon(g, 1, .62, t => blend(['#2f9fe6', '#8fd6fb', '#ffab4a', '#f2541b'], t));
       for (const o of [-1, 1]) rail(g, o, .07, t => blend(['#e6f8ff', '#ffffff', '#fff0c0', '#ffd35c'], t));
       along(1.05, (p, k) => {
         const side = (k % 2 ? 1 : -1) * .34, x = p.x + p.nx * p.w * side, y = p.y + p.ny * p.w * side, c = blend(layer.colors, p.t);
-        g.fillStyle = rgba(blend(['#1f6fae', '#7a5a5a', '#8f2a08'], p.t), .75); blob(g, x, y + p.w * .13, p.w * .66, p.w * .4, noise(k + 5), 7); g.fill();
+        g.fillStyle = rgba(blend(['#1f6fae', '#7a5a5a', '#8f2a08'], p.t), .75); blob(g, x, y + p.w * .13, p.w * .66, p.w * .4, noise(k * 7919 + 101), 7); g.fill();
         const f = g.createLinearGradient(x, y - p.w * .4, x, y + p.w * .4);
         f.addColorStop(0, blend(['#ffffff', '#fff7e0', '#ffe08a'], p.t)); f.addColorStop(1, c);
-        g.fillStyle = f; blob(g, x, y, p.w * .66, p.w * .4, noise(k + 5), 7); g.fill();
+        g.fillStyle = f; blob(g, x, y, p.w * .66, p.w * .4, noise(k * 7919 + 101), 7); g.fill();
         g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = Math.max(1, p.w * .035);
-        g.beginPath(); g.moveTo(x - p.w * .3, y - p.w * (.05 + r() * .1)); g.lineTo(x, y + p.w * .06); g.lineTo(x + p.w * .26, y - p.w * .12); g.stroke();
+        g.beginPath(); g.moveTo(x - p.w * .3, y - p.w * (.05 + (k % 3) * .04)); g.lineTo(x, y + p.w * .06); g.lineTo(x + p.w * .26, y - p.w * .12); g.stroke();
       });
     },
     wind(g) {
       ribbon(g, 1, .38);
       for (let i = 0; i < 7; i++) {
         const base = -.9 + i * .3;
-        rail(g, t => base + Math.sin(t * 15 + i * 1.1) * .16, i % 2 ? .07 : .15, t => rgba(blend(i % 3 ? layer.colors : ['#ffffff', '#ffffff'], t), .92));
+        rail(g, p => base + Math.sin(p.u * 10 + i * 1.1) * .16, i % 2 ? .07 : .15, t => rgba(blend(i % 3 ? layer.colors : ['#ffffff', '#ffffff'], t), .92));
       }
       along(2.6, p => {
         const s = p.w * .3, x = p.x + p.nx * p.w * 1.25, y = p.y + p.ny * p.w * 1.25;
@@ -148,9 +153,9 @@ const Overlay = (() => {
       });
     },
     bubbles(g) {
-      const r = noise(23);
       ribbon(g, .8, .45);
-      along(.42, p => {
+      along(.42, (p, k) => {
+        const r = noise(k * 7919 + 23); r();
         const o = (r() * 2 - 1) * .85, s = p.w * (.2 + r() * .32), x = p.x + p.nx * p.w * o, y = p.y + p.ny * p.w * o, c = blend(layer.colors, p.t);
         const f = g.createRadialGradient(x - s * .35, y - s * .4, s * .1, x, y, s);
         f.addColorStop(0, '#ffffff'); f.addColorStop(.35, rgba(c, .75)); f.addColorStop(1, rgba(c, .95));
@@ -169,10 +174,10 @@ const Overlay = (() => {
       });
     },
     helix(g) {
-      const turn = 26, a = t => Math.sin(t * turn) * .95, b = t => -a(t);
+      const a = p => Math.sin(p.u * 15) * .95, b = p => -a(p);
       ribbon(g, 1, .2);
       along(.5, p => {
-        const o = a(p.t); if (Math.abs(o) < .25) return;
+        const o = a(p); if (Math.abs(o) < .25) return;
         g.lineCap = 'round'; g.lineWidth = p.w * .11;
         for (const [d, c] of [[o, layer.colors[1]], [-o, layer.colors[2]]]) {
           g.strokeStyle = c; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + p.nx * p.w * d, p.y + p.ny * p.w * d); g.stroke();
@@ -184,18 +189,17 @@ const Overlay = (() => {
   };
 
   function paintPath() {
-    const [art, g] = sheet(W, H);
+    const g = pathPen;
+    buildLine();
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, W, H);
+    for (const [size, alpha] of [[1.9, .07], [1.65, .09], [1.42, .12], [1.22, .16]]) halo(g, size, alpha);
     (PATHS[layer.path] || PATHS.furrows)(g);
     // קצה השביל נמוג באופק
-    const tip = line[line.length - 1].y, fade = g.createLinearGradient(0, tip - 4, 0, tip + H * .05);
+    const tip = line[line.length - 1].y, fade = g.createLinearGradient(0, tip - 4, 0, tip + H * .06);
     fade.addColorStop(0, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)');
-    g.globalCompositeOperation = 'destination-out'; g.fillStyle = fade; g.fillRect(0, 0, W, tip + H * .05);
-    const [full, f] = sheet(W, H);
-    f.setTransform(1, 0, 0, 1, 0, 0);
-    f.shadowColor = layer.glow; f.shadowBlur = 26 * dpr;
-    f.drawImage(art, 0, 0);
-    f.shadowBlur = 0;
-    pathImage = full;
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = fade; g.fillRect(0, 0, W, tip + H * .06);
+    painted = walked;
   }
 
   /* ---------- חלקיקים ---------- */
@@ -251,7 +255,9 @@ const Overlay = (() => {
 
   function drawBits(dt) {
     for (const b of bits) {
-      b.x += b.vx * dt; b.y += b.vy * dt; b.turn += b.spin * dt;
+      // בהליכה החלקיקים נפתחים מהאופק וחולפים על פנינו
+      const rush = Math.min(speed, 1) * 1.5 * dt;
+      b.x += b.vx * dt + (b.x - W / 2) * rush; b.y += b.vy * dt + (b.y - H * HORIZON) * rush; b.turn += b.spin * dt;
       const m = b.size + 14, span = b.bottom - b.top;
       if (b.x > W + m) b.x = -m; else if (b.x < -m) b.x = W + m;
       if (b.y > b.bottom + m) b.y = b.top - m; else if (b.y < b.top - m) b.y = b.bottom + m;
@@ -272,7 +278,7 @@ const Overlay = (() => {
   function drawFlow() {
     const blood = layer.path === 'vessel', n = blood ? 16 : 11;
     for (let i = 0; i < n; i++) {
-      const t = (i / n + time * .035) % 1, p = at(t), side = Math.sin(i * 2.4 + time * .5) * (blood ? .45 : .7);
+      const t = (i / n + time * .035) % 1, p = withNormal(t * FAR), side = Math.sin(i * 2.4 + time * .5) * (blood ? .45 : .7);
       const s = p.w * (blood ? .3 : .5), img = blood ? sprite('redcell', '#ff5a6c', 16) : sprite('spark', layer.glow, 24);
       ctx.save();
       ctx.globalAlpha = Math.min(1, t * 8, (1 - t) * 6);
@@ -282,7 +288,28 @@ const Overlay = (() => {
     }
   }
 
+  function placeStations() {
+    for (const s of stations) {
+      while (s.at - walked < -.12) { s.at += SPACING * stations.length; s.met = false; s.bubble.textContent = ''; }
+      while (s.at - walked > SPACING * stations.length - .12 && s.at - SPACING * stations.length >= FIRST - .001) s.at -= SPACING * stations.length;
+      const z = s.at - walked, p = point(z);
+      s.el.style.transform = `translate(${p.x}px,${p.y}px)`;
+      s.el.style.setProperty('--size', 14 + 34 * Math.exp(-Math.max(0, z)) + 'px');
+      s.el.style.opacity = Math.min(1, Math.max(0, (FAR - z) * 9));
+      s.el.style.visibility = z > FAR - .01 ? 'hidden' : '';
+      if (z > REACHED) s.met = false;
+      else if (!s.met) { s.met = true; say(s); try { navigator.vibrate?.(60); } catch {} }
+    }
+  }
+  function say(s) {
+    clearTimeout(say.timer);
+    stations.forEach(o => { o.bubble.textContent = ''; });
+    s.bubble.textContent = 'בקרוב';
+    say.timer = setTimeout(() => { s.bubble.textContent = ''; }, 2600);
+  }
+
   function draw(dt) {
+    if (painted !== walked) { paintPath(); placeStations(); }
     ctx.clearRect(0, 0, W, H);
     ctx.globalAlpha = .93 + .07 * Math.sin(time * 1.6);
     ctx.drawImage(pathImage, 0, 0, W, H);
@@ -291,7 +318,10 @@ const Overlay = (() => {
   }
   function tick(now) {
     const dt = Math.min(.05, (now - last) / 1000 || 0);
-    last = now; time += dt; draw(dt);
+    last = now; time += dt;
+    const gap = target - walked, move = Math.abs(gap) < .0005 ? gap : gap * (1 - Math.exp(-dt * 4.5));
+    walked += move; speed = dt ? Math.max(0, move / dt) : 0;
+    draw(dt);
     frame = requestAnimationFrame(tick);
   }
 
@@ -303,44 +333,44 @@ const Overlay = (() => {
     W = w; H = h; dpr = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    buildLine(); buildBits(); paintPath();
-    [...holder.children].forEach((b, i) => { const p = at(layer.stations[i]); b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; });
+    [pathImage, pathPen] = sheet(W, H); painted = -1;
+    buildBits();
     if (still.matches) draw(0);
     else { last = performance.now(); frame = requestAnimationFrame(tick); }
   }
+
+  /* התקדמות על השביל. steps יכול להיות גם חלק מצעד, או שלילי כשגוררים אחורה */
+  function advance(steps) {
+    if (!layer) return;
+    target = Math.max(0, target + steps * STEP);
+    if (still.matches) { walked = target; draw(0); }
+  }
+  const drag = pixels => advance(pixels / ((NEAR - HORIZON) * H) / STEP);
 
   function start(world) {
     stop();
     layer = world.layer;
     holder.style.setProperty('--glow', layer.glow);
-    layer.stations.forEach((t, i) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'station'; b.setAttribute('aria-label', `תחנה ${i + 1}`);
-      b.style.setProperty('--size', 34 - i * 5 + 'px');
-      b.style.setProperty('--wait', -i * .7 + 's');
-      const bubble = document.createElement('span');
+    for (let i = 0; i < 4; i++) {                 // שלוש נראות יחד, והרביעית כבר מחכה מעבר לאופק
+      const el = document.createElement('button'), bubble = document.createElement('span'), s = { el, bubble, at: FIRST + i * SPACING, met: false };
+      el.type = 'button'; el.className = 'station'; el.setAttribute('aria-label', 'תחנה עתידית');
+      el.style.setProperty('--wait', -i * .7 + 's');
       bubble.className = 'soon'; bubble.setAttribute('role', 'status');
-      b.append(document.createElement('i'), bubble);
-      b.onclick = () => {
-        const wasOpen = bubble.textContent;
-        holder.querySelectorAll('.soon').forEach(s => { s.textContent = ''; });
-        clearTimeout(start.timer);
-        if (wasOpen) return;
-        bubble.textContent = 'בקרוב';
-        start.timer = setTimeout(() => { bubble.textContent = ''; }, 2600);
-      };
-      holder.append(b);
-    });
+      el.append(document.createElement('i'), bubble);
+      el.onclick = () => { if (bubble.textContent) bubble.textContent = ''; else say(s); };
+      stations.push(s); holder.append(el);
+    }
     layout();
   }
   function stop() {
-    cancelAnimationFrame(frame); clearTimeout(start.timer);
-    layer = null; pathImage = null; bits = []; sprites = {};
+    cancelAnimationFrame(frame); clearTimeout(say.timer);
+    layer = null; pathImage = pathPen = null; bits = []; sprites = {}; stations = [];
+    walked = target = speed = 0; painted = -1;
     holder.textContent = '';
     ctx.clearRect(0, 0, W, H);
   }
 
   new ResizeObserver(layout).observe(canvas);
   still.addEventListener?.('change', layout);
-  return { start, stop };
+  return { start, stop, advance, drag };
 })();

@@ -12,8 +12,7 @@
     path      furrows | ice-fire | wind | vessel | bubbles | folds | helix
     colors    צבעי השביל, מהקרוב לרחוק
     glow      צבע הנקודות הזוהרות
-    trail     נקודות שהשביל עובר בהן, מלמטה למעלה. [רוחב, גובה] בין 0 ל-1
-    stations  מיקום 3 הנקודות לאורך השביל, בין 0 ל-1
+    bend      פיתולי השביל. size: כמה רחב הפיתול, turns: כמה צפוף, start: מאיפה מתחילים
     particles kind: leaf | spark | snow | feather | wind | redcell | cell | antibody |
                     air | bubble | grain | drop | egg | swimmer | star
               count: כמה,  move: fall | rise | drift | side,  colors: צבעים,
@@ -28,7 +27,7 @@ const WORLDS = [
     color: '#2f7a3c', tint: '#d5efc4',
     layer: {
       path: 'furrows', colors: ['#7a4a26', '#5fa845', '#c6e86a'], glow: '#ffd84a',
-      trail: [[.42, 1.06], [.62, .84], [.36, .66], [.6, .5], [.5, .34]], stations: [.32, .56, .9],
+      bend: { size: 0.2, turns: 4.6, start: 0 },
       particles: [
         { kind: 'leaf', count: 14, move: 'fall', colors: ['#8fd44f', '#4fa544', '#d6ec6c'] },
         { kind: 'spark', count: 22, move: 'rise', colors: ['#ffe27a', '#fff6c8'] }
@@ -43,7 +42,7 @@ const WORLDS = [
     color: '#bf4d16', tint: '#ffe0b5',
     layer: {
       path: 'ice-fire', colors: ['#7fd4ff', '#d6f3ff', '#ffc36b', '#ff6a1f'], glow: '#ffb347',
-      trail: [[.3, 1.06], [.34, .82], [.68, .66], [.42, .5], [.58, .33]], stations: [.32, .55, .9],
+      bend: { size: 0.19, turns: 4.2, start: 2.6 },
       particles: [
         { kind: 'snow', count: 30, move: 'fall', colors: ['#ffffff', '#cdefff'], from: .4, to: 1 },
         { kind: 'spark', count: 30, move: 'rise', colors: ['#ff8a2a', '#ffd35c', '#ff5a2a'], from: 0, to: .58 }
@@ -58,7 +57,7 @@ const WORLDS = [
     color: '#1f6f93', tint: '#cdeaf6',
     layer: {
       path: 'wind', colors: ['#bff0ff', '#4fc0ea', '#ffc36b'], glow: '#7fe3ff',
-      trail: [[.7, 1.06], [.6, .84], [.28, .68], [.56, .52], [.48, .34]], stations: [.32, .56, .9],
+      bend: { size: 0.21, turns: 4.4, start: 1 },
       particles: [
         { kind: 'wind', count: 9, move: 'side', colors: ['#ffffff', '#a8e6fb'] },
         { kind: 'feather', count: 13, move: 'fall', colors: ['#ffffff', '#ffe3b0', '#f3b06a'] }
@@ -73,7 +72,7 @@ const WORLDS = [
     color: '#13735c', tint: '#d0f0e2',
     layer: {
       path: 'vessel', colors: ['#c4203c', '#e8415a', '#ff8d93'], glow: '#7dffd4',
-      trail: [[.55, 1.06], [.3, .84], [.66, .67], [.36, .5], [.52, .33]], stations: [.32, .56, .9],
+      bend: { size: 0.2, turns: 4.8, start: 3.4 },
       particles: [
         { kind: 'cell', count: 9, move: 'drift', colors: ['#c9fff0', '#e8f4ff', '#8ff0cf'] },
         { kind: 'antibody', count: 15, move: 'drift', colors: ['#ffd35c', '#7dffd4'] }
@@ -88,7 +87,7 @@ const WORLDS = [
     color: '#4150a3', tint: '#dde2fb',
     layer: {
       path: 'bubbles', colors: ['#ff9ea6', '#c9b6ff', '#8fd8ff'], glow: '#9fe8ff',
-      trail: [[.4, 1.06], [.66, .82], [.5, .64], [.28, .5], [.5, .32]], stations: [.32, .56, .9],
+      bend: { size: 0.18, turns: 4.4, start: 5 },
       particles: [
         { kind: 'air', count: 16, move: 'rise', colors: ['#4db4f0', '#a3b3bd', '#4db4f0'] },
         { kind: 'bubble', count: 14, move: 'rise', colors: ['#ffffff', '#c9f0ff'] }
@@ -103,7 +102,7 @@ const WORLDS = [
     color: '#9c5410', tint: '#fbe6bd',
     layer: {
       path: 'folds', colors: ['#d9646c', '#f58f8c', '#ffc2a3'], glow: '#ffe066',
-      trail: [[.6, 1.06], [.74, .88], [.26, .76], [.72, .62], [.3, .49], [.54, .33]], stations: [.32, .57, .92],
+      bend: { size: 0.27, turns: 6.6, start: 0.6 },
       particles: [
         { kind: 'grain', count: 20, move: 'fall', colors: ['#f2b440', '#e58a3a', '#8fc95a'] },
         { kind: 'drop', count: 10, move: 'fall', colors: ['#5fbdf0', '#8fd8ff'] }
@@ -118,7 +117,7 @@ const WORLDS = [
     color: '#a93360', tint: '#ffdbe2',
     layer: {
       path: 'helix', colors: ['#ff5f8f', '#ffd06b', '#c79bff'], glow: '#ffb3cf',
-      trail: [[.34, 1.06], [.56, .84], [.64, .66], [.4, .5], [.52, .33]], stations: [.32, .56, .9],
+      bend: { size: 0.15, turns: 4, start: 2 },
       particles: [
         { kind: 'egg', count: 7, move: 'drift', colors: ['#ffd98a', '#ffb7c8'] },
         { kind: 'swimmer', count: 13, move: 'side', colors: ['#ffffff', '#ffe3ee'] },
