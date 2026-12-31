@@ -11,7 +11,8 @@ const Trail = (() => {
     choose: 3.5,     // כמה מטרים לפני פיצול הכפתורים נדלקים
     horizon: -.17    // הטיית המבט כשאין חיישן, ברדיאנים
   };
-  const LENGTH = 48, TOTAL = 6, DS = .1, SEEN = 15;
+  const LENGTH = 48, TOTAL = 6, DS = .1, SEEN = 15, BACK = 5;
+  const SHOW = 8.5;                                  // מאיזה מרחק רואים אלמנטים
   const LENS = 1.56;                                 // זווית המצלמה, קרובה למצלמת טלפון רגילה
 
   /* שביל ראשי מתפתל, ושלושה שבילים שיוצאים ממנו וחוזרים אליו. side: 1 ימינה, 1- שמאלה */
@@ -20,7 +21,9 @@ const Trail = (() => {
   const STATIONS = [{ s: 3.6, off: -.6 }, { s: 10.5, fork: 0, off: .6 }, { s: 12, off: -.6 }, { s: 26, fork: 1, off: -.6 }, { s: 27.5, off: .6 }, { s: 41.5, fork: 2, off: .6 }];
 
   const view = { position: { x: 0, y: TUNE.eye, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 }, yaw: 0 };
-  let s = 0, before = 0, turn = null, route = null, walking = false, owed = 0, tilt = null, pitch = TUNE.horizon;
+  let s = 0, before = 0, turn = null, route = null, walking = false, owed = 0, tilt = null, pitch = TUNE.horizon, road = 0;
+  /* המבט: לאן הטלפון פונה ביחס לשביל. gaze מהחיישן, drag מגרירה באצבע, zero הכיוון שנחשב קדימה */
+  let gaze = null, zero = null, turned = 0, drag = { yaw: 0, pitch: 0 };
   let stations = [], elements = [], edges = [];
 
   const lap = s => ((s % LENGTH) + LENGTH) % LENGTH;
@@ -33,24 +36,58 @@ const Trail = (() => {
 
   /* ---------- בניית העולם ---------- */
   function load(world) {
-    s = before = owed = 0; turn = route = tilt = null; walking = false; pitch = TUNE.horizon;
+    s = before = owed = 0; turn = route = tilt = null; walking = false; pitch = TUNE.horizon; gaze = zero = null; turned = road = 0; drag = { yaw: 0, pitch: 0 };
     stations = STATIONS.map((t, i) => { const f = t.fork === undefined ? null : FORKS[t.fork]; return { id: String(i + 1), s: t.s, fork: f, x: pathX(f, t.s) + t.off, visited: false }; });
     elements = [];
-    // האלמנטים עומדים משני צדי השבילים, במקומות קבועים, ואף פעם לא על שביל
-    const kinds = world.layer.elements, room = (x, at, half) => [null, ...FORKS].every(f => [-.4, 0, .4].every(d => Math.abs(x - pathX(f, at + d)) > half));
-    let n = 0;
-    const turns = {};                    // כמה אלמנטים כבר הונחו בכל אזור
-    const zoneAt = at => .5 - .5 * Math.cos(at * 2 * Math.PI / LENGTH) < .5 ? 'cold' : 'hot';   // כמו צבעי השביל
-    const put = (r, at, side) => {
-      const zone = kinds[0].zone && zoneAt(at), some = zone ? kinds.filter(k => k.zone === zone) : kinds, e = some[(turns[zone] || 0) % some.length], half = e.size * .42, wide = .42 + half + (n * 7 % 5) * .11;
-      const x = pathX(r, at) + side * wide;
-      if (!room(x, at, half + .24) || stations.some(t => Math.abs(t.s - at) < .5 && Math.abs(t.x - x) < half + .3)) return;
-      elements.push({ kind: e.kind, name: e.name, size: e.size, lift: e.float ? .35 + (n * 5 % 7) * .16 : 0, float: !!e.float, x, s: at, phase: n * 1.7 });
-      n++; turns[zone] = (turns[zone] || 0) + 1;
-    };
-    for (let at = 1; at < LENGTH; at += 1.05) { const side = Math.round(at / 1.05) % 2 ? 1 : -1; put(null, at, side); put(null, at + .5, -side); }
-    for (const f of FORKS) for (let at = f.from + 2.6; at < f.to - 2; at += 1.1) { put(f, at, f.side); put(f, at + .5, -f.side); }
+    arrange(world.layer.elements);
     look(1); build();
+  }
+
+  /* האלמנטים מסודרים בזוגות משני צדי השביל, בחמישה גבהים, ובמקומות קבועים. כל מקום נבדק מכל נקודה שעוברים בה:
+     אם משם אלמנט אחד היה מסתיר אחר, המקום נשאר ריק. הזווית נמדדת מהעיניים, ולכן זה נכון לכל כיוון מבט */
+  const LEVELS = [0, 1.7, .85, 2.5, 3.4], GAP = .012;
+  function arrange(kinds) {
+    const used = new Map(kinds.map(k => [k, 0])), boxes = [], eyes = [];
+    for (let e = 0; e < LENGTH; e += .6) for (const f of [null, ...FORKS]) if (!f || (e > f.from + 1 && e < f.to - 1)) eyes.push({ s: e, x: pathX(f, e) });
+    const seenFrom = (b, eye) => {
+      let d = lap(b.s - eye.s); if (d > LENGTH / 2) d -= LENGTH;
+      const x = b.x - eye.x, far = Math.hypot(d, x);
+      return far > SHOW || far < .6 ? null : { a: Math.atan2(x, d), e: Math.atan2(b.y - TUNE.eye, far), r: b.r / far };
+    };
+    const blocks = (p, q) => { if (!p || !q) return false; const da = Math.abs(p.a - q.a), r = p.r + q.r + GAP; return Math.min(da, 2 * Math.PI - da) < r && Math.abs(p.e - q.e) < r; };
+    const add = b => boxes.push(eyes.map(eye => seenFrom(b, eye)));
+    for (const t of stations) add({ s: t.s, x: t.x, y: .5, r: .16 });
+    const zoneAt = at => .5 - .5 * Math.cos(at * 2 * Math.PI / LENGTH) < .5 ? 'cold' : 'hot';   // כמו צבעי השביל
+    const fits = (x, at, half) => [null, ...FORKS].every(f => [-.4, 0, .4].every(d => Math.abs(x - pathX(f, at + d)) > half + .24));
+    function put(r, at, side, level, outs = [.6, .85, 1.15, 1.5], slack = 0) {
+      const some = kinds.filter(k => !k.zone || k.zone === zoneAt(at));
+      // קודם מה שהופיע הכי מעט, ובין שווים: מה שעומד על הרצפה למטה, ומה שמרחף למעלה
+      const twin = k => elements.some(e => e.kind === k.kind && Math.min(lap(e.s - at), lap(at - e.s)) < 4);   // לא אותו אלמנט פעמיים זה ליד זה
+      const cost = k => used.get(k) * 10 + (level ? !k.float : k.float ? 1 : 0);
+      for (const k of some.filter(k => !twin(k)).sort((a, b) => cost(a) - cost(b)).slice(0, 4)) {
+        const size = .32 + .34 * k.size, half = size * .42;
+        for (const out of outs) {
+          const x = pathX(r, at) + side * (out + half * .6), y = LEVELS[level] + size / 2, b = { s: at, x, y, r: size * .5 };
+          if (LEVELS[level] < 1.5 && !fits(x, at, half)) continue;      // מעל גובה העיניים מותר גם מעל שביל
+          const mine = eyes.map(eye => seenFrom(b, eye));
+          // מלפנים אסורה כל הסתרה. בטבעת הרחוקה מותר שאלמנט קרוב יחלוף לרגע לפניה, רק כשמסתכלים הצידה
+          let hidden = 0;
+          if (boxes.some(o => mine.some((m, i) => blocks(m, o[i]) && (Math.abs(m.a) < .5 || Math.abs(o[i].a) < .5 || ++hidden > slack)))) continue;
+          boxes.push(mine); used.set(k, used.get(k) + 1);
+          elements.push({ kind: k.kind, name: k.name, size, lift: LEVELS[level], float: !!k.float, stand: !k.float && level > 0, x, s: at, phase: elements.length * 1.7 });
+          return;
+        }
+      }
+    }
+    let row = 0;
+    for (let at = .6; at < LENGTH; at += .4, row++) {
+      // קודם הצד שיש בו פחות אלמנטים בסביבה, כדי ששני הצדדים יישארו מאוזנים
+      const lean = elements.reduce((n, e) => n + (Math.abs(e.s - at) < 5 ? Math.sign(e.x - mainX(e.s)) : 0), 0), first = lean > 0 ? -1 : 1;
+      for (const side of [first, -first]) put(null, at, side, (row + (side > 0 ? 2 : 0)) % 4);
+    }
+    for (const f of FORKS) for (let at = f.from + 2.4; at < f.to - 2; at += .4, row++) for (const side of [f.side, -f.side]) put(f, at, side, row % 4);
+    // ועוד טבעת רחוקה וגבוהה יותר, למי שמסתכל הצידה ולמעלה
+    for (let at = .4; at < LENGTH; at += .4, row++) for (const side of [-1, 1]) put(null, at, side, row % 5, row % 5 === 4 ? [.9, 1.6] : [2.2, 2.8, 3.4, 4], 2);
   }
 
   /* ---------- הליכה ---------- */
@@ -65,20 +102,26 @@ const Trail = (() => {
     if (turn && !route && at >= turn.from && at < turn.to) { route = turn; turn = null; }
     if (route && (at >= route.to || at < route.from)) route = null;
     if (s >= LENGTH) { s -= LENGTH; before -= LENGTH; }
-    look(1 - Math.exp(-dt * 4)); build();
+    // מי שהולך ברגליים מסתובב בסוף בחדר. בזמן צעדים הכיוון שאליו הולכים נעשה לאט "קדימה"
+    if (go && !walking && zero !== null) zero += near(gaze.yaw - zero) * (1 - Math.exp(-dt / 2.5));
+    look(1 - Math.exp(-dt * 4), 1 - Math.exp(-dt * 16)); build();
   }
-  /* המבט פונה עם השביל. הטיית הטלפון מזיזה את האופק, כך שהשביל יושב על הרצפה שבמצלמה, אבל אף פעם לא יוצא מהמסך */
-  function look(k) {
+  const near = a => Math.atan2(Math.sin(a), Math.cos(a));
+  /* הבסיס פונה עם השביל, ועליו נוסף המבט החופשי: סיבוב הטלפון הוא סיבוב הראש */
+  function look(k, quick = 1) {
     const r = route || turn, x = pathX(r, s), aim = Math.atan2(-(pathX(r, s + 3) - x), 3);
-    view.yaw += (aim - view.yaw) * k;
-    pitch += (Math.min(-.1, Math.max(-.5, tilt === null ? TUNE.horizon : tilt)) - pitch) * k;
+    road += (aim - road) * k;
+    turned += near((gaze ? gaze.yaw - zero : 0) + drag.yaw - turned) * quick;
+    view.yaw = road + turned;
+    const up = gaze ? gaze.pitch : tilt === null ? TUNE.horizon : tilt;
+    pitch += (Math.min(1.35, Math.max(-1.35, up + drag.pitch)) - pitch) * quick;
     view.position.x = x; view.position.z = -s;
     const cy = Math.cos(view.yaw / 2), sy = Math.sin(view.yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2);
     view.rotation = { w: cy * cp, x: cy * sp, y: sy * cp, z: -sy * sp };
   }
 
   /* ---------- מה שנמצא סביבנו עכשיו ---------- */
-  const fade = d => Math.min(1, Math.max(0, (SEEN - d) / 4));
+  const fade = d => Math.min(1, Math.max(0, d < 0 ? (BACK + d) / 2 : (SEEN - d) / 4));
   function strip(r, from, to) {
     const points = [];
     for (let i = Math.ceil(from / DS); i * DS <= to; i++) {
@@ -90,23 +133,26 @@ const Trail = (() => {
   }
   function build() {
     edges = [];
-    for (const f of FORKS) for (const lapAt of [0, LENGTH]) {
-      const from = Math.max(f.from + lapAt, s - 1), to = Math.min(f.to + lapAt, s + SEEN);
+    for (const f of FORKS) for (const lapAt of [-LENGTH, 0, LENGTH]) {
+      const from = Math.max(f.from + lapAt, s - BACK), to = Math.min(f.to + lapAt, s + SEEN);
       if (to - from > .3) edges.push(strip(f, from, to));
     }
-    edges.push(strip(null, s - 1, s + SEEN));
+    edges.push(strip(null, s - BACK, s + SEEN));
   }
   function at(edge, u) {
     const p = edge.points, x = Math.min(Math.max((u - edge.from) / DS, 0), p.length - 1.001), i = Math.floor(x), f = x - i, a = p[i], b = p[i + 1], m = k => a[k] + (b[k] - a[k]) * f;
     return { x: m('x'), z: m('z'), tx: m('tx'), tz: m('tz'), u, a: m('a'), skin: m('skin') };
   }
   /* מקום קבוע בעולם, בסיבוב הקרוב אלינו. מחזירה כמה הוא לפנינו */
-  const distance = at => { const d = lap(at - s); return d > LENGTH - 2 ? d - LENGTH : d; };
+  const distance = at => { const d = lap(at - s); return d > LENGTH - SHOW ? d - LENGTH : d; };
 
   /* ---------- קלט ---------- */
   const step = n => { if (!walking) owed = Math.min(owed + n * TUNE.step, 1.6); };
   const walk = on => { walking = on; if (!on) owed = 0; };
   const lift = angle => { tilt = angle; };
+  const gazeAt = (yaw, up) => { if (zero === null) zero = yaw; gaze = { yaw, pitch: up }; };
+  const dragBy = (yaw, up) => { drag.yaw = near(drag.yaw + yaw); drag.pitch = Math.min(1.2, Math.max(-1.2, drag.pitch + up)); };
+  const straight = () => { if (gaze) zero = gaze.yaw; drag = { yaw: 0, pitch: 0 }; };
   /* בחירה בשביל שמתפצל. לחיצה שנייה, לפני שהגענו, מבטלת */
   function choose(side) {
     if (turn) { if (turn.side === side) turn = null; return; }
@@ -118,12 +164,12 @@ const Trail = (() => {
     let reached = null;
     for (const t of stations) if (t.fork === route && before < t.s && s >= t.s) { t.visited = true; reached = t; }
     const f = ahead();
-    return { reached, fork: f && f.side, turn: turn && turn.side, visited: stations.filter(t => t.visited).length, total: TOTAL };
+    return { reached, fork: f && f.side, turn: turn && turn.side, aside: Math.abs(near(turned)) > .9, visited: stations.filter(t => t.visited).length, total: TOTAL };
   }
   const lens = aspect => [LENS / aspect, 0, 0, 0, 0, LENS, 0, 0, 0, 0, -1, -1, 0, 0, -.02, 0];
 
   return {
-    load, view, lens, at, update, step, walk, lift, choose, check, distance, mainX, tube, LENGTH, SEEN,
+    load, view, lens, at, update, step, walk, lift, gazeAt, dragBy, straight, choose, check, distance, mainX, tube, LENGTH, SEEN, SHOW,
     get s() { return s; }, get route() { return route; }, get walking() { return walking; }, get edges() { return edges; }, get stations() { return stations; }, get elements() { return elements; }
   };
 })();

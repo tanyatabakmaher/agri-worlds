@@ -1,9 +1,9 @@
-/* זיהוי צעדים מחיישן התנועה. הנתונים נקראים בטלפון בלבד ולא נשמרים. */
+/* זיהוי צעדים וכיוון המבט מחיישני הטלפון. הנתונים נקראים בטלפון בלבד ולא נשמרים. */
 const Steps = (() => {
   const APPLE = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
   const RISE = .32, FIRST = .4, FALL = -.12;  // כמה התאוצה עולה ויורדת בצעד (מטר לשנייה בריבוע)
   const MIN_GAP = 300, MAX_GAP = 1300;    // זמן סביר בין שני צעדים (אלפיות שנייה)
-  let onStep = null, onTurn = null, onLift = null, tilt = null, onReady = null, ticket = 0;
+  let onStep = null, onLook = null, onLift = null, tilt = null, onReady = null, ticket = 0;
   let fast = null, slow = null, before = 0, armed = true, lastPeak = -1e9, waiting = false;
 
   function read(e) {
@@ -19,12 +19,6 @@ const Steps = (() => {
       tilt = tilt === null ? now : tilt + (now - tilt) * (1 - Math.exp(-dt / 160));
       onLift(Math.max(-1.35, Math.min(.5, tilt)));
     }
-    // פנייה: סיבוב הטלפון סביב הקו האנכי. באייפון כיוון הכבידה מדווח הפוך
-    const r = e.rotationRate;
-    if (r && r.alpha !== null && size > 4) {
-      const spin = (r.beta * a.x + r.gamma * a.y + r.alpha * a.z) / size * (APPLE ? -1 : 1);
-      if (Math.abs(spin) > 2) onTurn(spin * Math.PI / 180 * dt / 1000);
-    }
     fast += (size - fast) * (1 - Math.exp(-dt / 60));       // מנקה רעד קטן
     slow += (size - slow) * (1 - Math.exp(-dt / 700));      // כוח הכבידה
     const wave = fast - slow;
@@ -37,26 +31,39 @@ const Steps = (() => {
     onStep(waiting ? 2 : 1); waiting = false;
   }
 
+  /* לאן המצלמה האחורית פונה: yaw שמאלה מהצפון שהטלפון בחר, pitch למעלה מהאופק. ברדיאנים */
+  let heading = null;
+  function aim(e) {
+    if (e.alpha === null || e.beta === null || e.gamma === null || !onLook) return;
+    const [a, b, g] = [e.alpha, e.beta, e.gamma].map(v => v * Math.PI / 180), { sin, cos } = Math;
+    const x = -(cos(a) * sin(g) + cos(g) * sin(a) * sin(b)), y = -(sin(a) * sin(g) - cos(a) * cos(g) * sin(b)), z = -cos(b) * cos(g);
+    // כשהטלפון שוכב כמעט ישר אין לו כיוון ברור, אז נשארים בכיוון האחרון
+    if (heading === null || Math.hypot(x, y) > .2) heading = Math.atan2(-x, y);
+    onLook(heading, Math.asin(Math.max(-1, Math.min(1, z))));
+  }
+
   /* חייבת להיקרא מתוך לחיצה, כי אייפון מבקש אישור. מחזירה true אם החיישן פועל. */
-  async function start(stepped, turned, lifted) {
+  async function start(stepped, looked, lifted) {
     stop();
     const mine = ticket;
     if (typeof DeviceMotionEvent === 'undefined') return false;
+    // שני החיישנים מבקשים אישור באותה לחיצה. באייפון זו שאלה אחת
+    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => {});
     if (typeof DeviceMotionEvent.requestPermission === 'function') {
       try { if (await DeviceMotionEvent.requestPermission() === 'denied') return false; } catch { return false; }
       if (mine !== ticket) return false;
     }
-    onStep = stepped; onTurn = turned; onLift = lifted;
+    onStep = stepped; onLook = looked; onLift = lifted;
     return new Promise(done => {
       onReady = () => done(true);
-      addEventListener('devicemotion', read);
+      addEventListener('devicemotion', read); addEventListener('deviceorientation', aim);
       setTimeout(() => { if (mine === ticket && onReady) done(false); }, 1500);
     });
   }
   function stop() {
     ticket++;
-    removeEventListener('devicemotion', read);
-    tilt = onStep = onTurn = onLift = onReady = fast = slow = null;
+    removeEventListener('devicemotion', read); removeEventListener('deviceorientation', aim); heading = null;
+    tilt = onStep = onLook = onLift = onReady = fast = slow = null;
     armed = true; waiting = false; lastPeak = -1e9;
   }
   return { start, stop };

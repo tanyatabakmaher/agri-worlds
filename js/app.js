@@ -61,13 +61,13 @@
   async function startWalking(w) {
     guide();
     const asks = typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission;
-    const sensor = Steps.start(Trail.step, () => {}, Trail.lift);
+    const sensor = Steps.start(Trail.step, Trail.gazeAt, Trail.lift);
     sensor.then(works => Log.add('motion: ' + works));
     if (asks) { await Promise.race([sensor, granted()]); if (current !== w) return; }
     openCamera();
   }
   const granted = () => new Promise(done => addEventListener('devicemotion', done, { once: true }));
-  const guide = () => say('לכו קדימה עם הטלפון, או לחצו על "ללכת קדימה"');
+  const guide = () => say('הסתכלו סביב עם הטלפון ולכו קדימה');
 
   /* ---------- הכפתורים ---------- */
   const SIDE = { 1: 'ימינה', '-1': 'שמאלה' };
@@ -75,7 +75,8 @@
   function walk(on) { Trail.walk(on); $('go').textContent = on ? 'לעצור' : 'ללכת קדימה'; $('go').classList.toggle('on', on); }
 
   /* מה קורה על השביל: הגענו לתחנה, או שיש פיצול לפנינו. הכפתורים נדלקים רק לפני פיצול, לצד שאליו הוא פונה */
-  function news({ reached, fork, turn, visited, total }) {
+  function news({ reached, fork, turn, aside, visited, total }) {
+    if ($('ahead').hidden === aside) $('ahead').hidden = !aside;
     const now = [fork, turn].join();
     if (now !== shown) {
       shown = now;
@@ -89,7 +90,7 @@
   }
 
   /* שורת המצב בתחתית המסך. לחיצה פותחת את היומן */
-  const VERSION = 11;
+  const VERSION = 12;
   const state = text => { $('state').textContent = `גרסה ${VERSION} · ${text}`; Log.add('state: ' + text); };
 
   /* הרקע הוא תמיד המצלמה. הרקע המאויר מופיע רק כשאי אפשר לפתוח אותה */
@@ -134,6 +135,20 @@
   $('retry').onclick = () => { reopened = 0; openCamera(); };
   $('state').onclick = () => { $('log').textContent = Log.text(); $('log').hidden = !$('log').hidden; };
   $('go').onclick = () => walk(!Trail.walking);
+  $('ahead').onclick = Trail.straight;
+  /* גרירה באצבע או בעכבר מזיזה את המבט, גם כשאין חיישן */
+  let held = null;
+  const sky = $('stations');
+  sky.addEventListener('pointerdown', e => {
+    if (e.target !== sky) return;
+    held = { x: e.clientX, y: e.clientY }; try { sky.setPointerCapture(e.pointerId); } catch {} });
+  sky.addEventListener('pointermove', e => {
+    if (!held) return;
+    const k = 1.2 / sky.clientHeight;
+    Trail.dragBy((e.clientX - held.x) * k, (e.clientY - held.y) * k);
+    held = { x: e.clientX, y: e.clientY };
+  });
+  for (const end of ['pointerup', 'pointercancel']) sky.addEventListener(end, () => { held = null; });
   $('right').onclick = () => Trail.choose(1);
   $('left').onclick = () => Trail.choose(-1);
   document.querySelectorAll('[data-back]').forEach(b => { b.onclick = back; });

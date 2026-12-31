@@ -94,3 +94,6 @@ body[data-screen=world]{overflow:hidden}
 #controls button:disabled{opacity:.45}
 #controls button:not(:disabled):not(#go){background:#ffd84a}
 #controls button[aria-pressed=true]{outline:3px solid #fff}
+#ahead{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(114px + var(--bottom));min-height:44px;padding:8px 20px;border-radius:22px;background:#fff;color:var(--color);font:400 17px/1.1 "Suez One",serif;box-shadow:0 3px 10px #0004}
+#ahead[hidden]{display:none}
+#stations{cursor:grab}

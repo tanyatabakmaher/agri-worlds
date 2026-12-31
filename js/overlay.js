@@ -9,7 +9,7 @@ const Overlay = (() => {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const TAU = Math.PI * 2;
   const HALF = .19;                       // חצי רוחב השביל, במטרים
-  const NAMES = 4.2, NAME_LOW = 125;      // מאיזה מרחק מופיע שם של אלמנט, וכמה מקום להשאיר לכפתורים
+  const NAMES = 5.5, NAME_LOW = 125;      // מאיזה מרחק מופיע שם של אלמנט, וכמה מקום להשאיר לכפתורים
   const RANGE = 15, DETAIL = 9;           // עד איזה מרחק רואים שביל, ועד איזה מרחק מציירים פרטים
 
   let layer = null, W = 0, H = 0, dpr = 1, frame = 0, last = 0, time = 0;
@@ -115,7 +115,7 @@ const Overlay = (() => {
       const far = Math.hypot(p.x - c.x, p.z - c.z);
       if (far > DETAIL || (far > 3.5 && gap < .12 && k % 2)) continue;
       const g = ground(p);
-      if (g && g.skin > .03 && g.w > 2 && g.x > -g.w * 2 && g.x < W + g.w * 2 && g.y > -g.w * 2 && g.y < H + g.w * 2) shapes.push([g, k % Math.round(Trail.LENGTH / d), Math.min(1, (DETAIL - far) / 3) * g.fade * edge.alpha * g.skin]);
+      if (g && g.skin > .03 && g.w > 2 && g.x > -g.w * 2 && g.x < W + g.w * 2 && g.y > -g.w * 2 && g.y < H + g.w * 2) shapes.push([g, wrap(k, Math.round(Trail.LENGTH / d)), Math.min(1, (DETAIL - far) / 3) * g.fade * edge.alpha * g.skin]);
     }
     for (const [p, k, a] of shapes.sort((a, b) => b[0].depth - a[0].depth)) { fadeShape(a); fn(p, k); }
     fadeShape(1);
@@ -233,14 +233,23 @@ const Overlay = (() => {
     const t = layer.tube, every = 1.5, c = Trail.s;
     if (!t) return;
     ctx.lineJoin = 'round';
-    for (let i = Math.floor((c + RANGE) / every); i * every > c + 1.5; i--) {
-      const at = i * every, { x, r } = Trail.tube(at), far = at - c, ring = [];
-      for (let a = 0; a <= 40; a++) { const p = project(x + Math.cos(a / 40 * TAU) * r, 1.25 + Math.sin(a / 40 * TAU) * 1.4, -at); if (!p) break; ring.push(p); }
-      if (ring.length < 41) continue;
-      const alpha = Math.min(1, (RANGE - far) / 6, (far - 1.5) / 1.2);
+    const rings = [];
+    for (let i = Math.ceil((c - 5) / every); i * every < c + RANGE; i++) rings.push([Math.abs(i * every - c), i * every]);
+    for (const [far, at] of rings.sort((a, b) => b[0] - a[0])) {
+      const { x, r } = Trail.tube(at), alpha = Math.min(1, ((at > c ? RANGE : 5) - far) / (at > c ? 6 : 2), (far - .6) / 1.2);
+      if (alpha <= 0) continue;
+      // כשמסתכלים הצידה רק חלק מהטבעת נמצא לפנינו, ומציירים רק אותו
+      const parts = []; let part = null;
+      for (let a = 0; a <= 40; a++) {
+        const p = project(x + Math.cos(a / 40 * TAU) * r, 1.9 + Math.sin(a / 40 * TAU) * 2.1, -at);
+        if (!p || p.depth < .35) { part = null; continue; }
+        if (!part) parts.push(part = []);
+        part.push(p);
+      }
+      const scale = lens[5] * H / 2 / Math.max(far, 1);
       for (const [w, col, k] of [[.3, t[0], .3], [.12, t[1], .42]]) {
-        ctx.globalAlpha = alpha * k; ctx.strokeStyle = col; ctx.lineWidth = w * ring[0].scale;
-        ctx.beginPath(); for (const p of ring) ctx.lineTo(p.x, p.y); ctx.closePath(); ctx.stroke();
+        ctx.globalAlpha = alpha * k; ctx.strokeStyle = col; ctx.lineWidth = w * scale;
+        for (const p of parts) { ctx.beginPath(); for (const q of p) ctx.lineTo(q.x, q.y); if (p.length === 41) ctx.closePath(); ctx.stroke(); }
       }
     }
     ctx.globalAlpha = 1;
@@ -268,23 +277,33 @@ const Overlay = (() => {
     const seen = [], names = [];
     for (const e of Trail.elements) {
       const d = Trail.distance(e.s);
-      if (d < .5 || d > RANGE - 1 || !art[e.kind]) continue;
-      const z = -(Trail.s + d), foot = project(e.x, 0, z);
-      if (foot && foot.x > -foot.scale * e.size && foot.x < W + foot.scale * e.size) seen.push({ e, d, z, foot });
+      const far = Math.hypot(d, e.x - Trail.view.position.x);
+      if (far < .5 || far > Trail.SHOW || !art[e.kind]) continue;
+      const z = -(Trail.s + d), at = project(e.x, e.lift + (e.float && !still.matches ? Math.sin(time * 1.3 + e.phase) * .03 : 0), z);
+      if (at && at.x > -at.scale * e.size && at.x < W + at.scale * e.size) seen.push({ e, d: far, z, at });
     }
-    for (const { e, d, z, foot } of seen.sort((a, b) => b.d - a.d)) {
-      const s = e.size * foot.scale, alpha = Math.min(1, (RANGE - 1 - d) / 3, (d - .5) / .6);
-      const up = e.float ? project(e.x, e.lift + (still.matches ? 0 : Math.sin(time * 1.3 + e.phase) * .04), z) : foot;
-      if (!up) continue;
+    for (const { e, d, z, at: up } of seen.sort((a, b) => b.d - a.d)) {
+      const s = e.size * up.scale, alpha = Math.min(1, (Trail.SHOW - d) / 1.5, (d - .5) / .5), foot = project(e.x, 0, z);
       // צל על הרצפה, כדי שהאלמנט ייראה עומד בחדר
-      ctx.globalAlpha = alpha * (e.float ? .14 : .26); ctx.fillStyle = '#10201c';
-      ctx.beginPath(); ctx.ellipse(foot.x, foot.y, s * .36, s * .36 * Math.max(.12, Trail.view.position.y / Math.hypot(Trail.view.position.y, d)), 0, 0, TAU); ctx.fill();
+      if (foot) {
+        ctx.globalAlpha = alpha * (e.lift ? .1 : .26); ctx.fillStyle = '#10201c';
+        ctx.beginPath(); ctx.ellipse(foot.x, foot.y, s * .36, s * .36 * Math.max(.12, Trail.view.position.y / Math.hypot(Trail.view.position.y, d)), 0, 0, TAU); ctx.fill();
+      }
       ctx.globalAlpha = alpha;
+      if (e.stand) drawIsland(up, s);
       ctx.drawImage(art[e.kind], up.x - s / 2, up.y - s * .98, s, s);
       if (e.name && d < NAMES) names.push({ text: e.name, d, x: up.x, y: up.y, alpha: alpha * Math.min(1, (NAMES - d) / .8) });
     }
     ctx.globalAlpha = 1;
     drawNames(names.reverse());
+  }
+  /* אי קטן מתחת לאלמנט שעומד בגובה, כדי שפרה או לול לא ייראו תלויים באוויר */
+  function drawIsland(p, s) {
+    const w = s * .5, h = s * .07;
+    ctx.fillStyle = blend([layer.colors[0], '#4a3626'], .55); ctx.strokeStyle = '#1f3a36'; ctx.lineWidth = Math.max(1, s * .02); ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(p.x - w, p.y); ctx.quadraticCurveTo(p.x - w * .5, p.y + h * 2.6, p.x, p.y + h * 3.2); ctx.quadraticCurveTo(p.x + w * .5, p.y + h * 2.6, p.x + w, p.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = blend([layer.colors[Math.min(1, layer.colors.length - 1)], '#ffffff'], .15);
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, w, h, 0, 0, TAU); ctx.fill(); ctx.stroke();
   }
   /* שם בתחתית כל אלמנט קרוב. הקרוב ביותר קודם, ושם שהיה מכסה שם אחר לא מצויר */
   function drawNames(names) {
@@ -413,7 +432,7 @@ const Overlay = (() => {
   }
   function placeStations() {
     for (const { s, el } of buttons) {
-      const d = Trail.distance(s.s), p = d > .4 && d < RANGE - 2 && project(s.x, .5, -(Trail.s + d));
+      const d = Math.hypot(Trail.distance(s.s), s.x - Trail.view.position.x), p = d > .4 && d < RANGE - 2 && project(s.x, .5, -(Trail.s + Trail.distance(s.s)));
       const seen = p && p.x > -50 && p.x < W + 50 && p.y > -50 && p.y < H + 50;
       el.style.visibility = seen ? '' : 'hidden';
       if (!seen) continue;
