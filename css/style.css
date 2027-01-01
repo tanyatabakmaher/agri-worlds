@@ -136,7 +136,7 @@ body[data-screen=world]{overflow:hidden}
 .nav button{min-height:52px;padding:0 20px;border-radius:17px;background:var(--color);color:#fff;font:400 19px/1.1 "Suez One",serif}
 .nav button.soft{background:var(--tint);color:var(--color)}
 .nav button:disabled{opacity:.4}
-#gate-in{flex:1.3}#gate-on{flex:1}
+#gate-in,#gate-on{flex:1;padding:0 8px}
 #station{position:absolute;inset:0;z-index:4;pointer-events:none}
 #station>*{pointer-events:auto}
 #station .bar{pointer-events:none}

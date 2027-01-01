@@ -118,6 +118,7 @@ const Station = (() => {
     $('st-ask').hidden = !last; $('st-why').hidden = true; $('st-why').textContent = '';
     if (last) $('st-ask').replaceChildren(...ask.options.map((o, k) => { const b = document.createElement('button'), t = document.createElement('span'), r = document.createElement('span'); b.type = 'button'; t.textContent = o; b.append(t, r); b.onclick = () => answer(b, r, k === ask.right, ask.why); return b; }));
     $('st-dots').replaceChildren(...Array.from({ length: list.length + 1 }, (_, k) => { const d = document.createElement('i'); if (k === i) d.className = 'on'; return d; })); $('st-dots').setAttribute('aria-label', `${i + 1} מתוך ${list.length + 1}`);
+    $('st-dots').style.visibility = last ? 'hidden' : '';
     $('st-prev').disabled = !i; $('st-next').textContent = last ? 'ממשיכים במסע' : i === list.length - 1 ? 'לשאלה' : 'הבא'; $('st-body').scrollTop = 0;
     $('st-title').focus({ preventScroll: true });
   }
