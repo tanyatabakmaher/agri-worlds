@@ -60,10 +60,10 @@ const Station = (() => {
     gates = list.map((st, i) => {
       const at = Trail.frame(st.at).p, from = Trail.at(st.at - AWAY), root = new T.Group(); if (K.height) at.y = K.height(at.x, at.z);
       root.position.copy(at); root.rotation.y = atan2(from.x - at.x, from.z - at.z);
-      const g = makeGate(st, i, light, book), stage = makeStage(st.at < K.outdoor); stage.visible = false; stage.position.y = MID; K.free(stage); root.add(g.ring, stage); K.add(root, st.at);
+      const g = makeGate(st, i, light, book), stage = makeStage(st.at < K.outdoor); stage.visible = false; stage.position.y = MID; K.free(stage); root.add(g.ring, stage); K.add(root, st.at, st.at, K.both);
       const own = new Set([...K.elements.values()].map(e => e.obj));
       for (let n = K.ranged.length; n--;) { const o = K.ranged[n], a = o.userData.from; if (o === root || own.has(o) || o.isInstancedMesh || a !== o.userData.to || a < st.at - AWAY || a > st.at + 2) continue; if (Math.hypot(o.position.x - at.x, o.position.z - at.z) < 2.3) { o.removeFromParent(); K.ranged.splice(n, 1); } }
-      return { ...g, st, i, root, stage, models: {}, done: false };
+      return { ...g, st, i, root, stage, models: {}, done: false, late: Trail.mirror && st.at > Trail.mirror.at ? { x: at.x, turn: root.rotation.y } : null };        // late: אחרי פיצול השער עובר לצד שנבחר, בלי להפוך את הכתב
     });
     Trail.stops(gates.map(g => g.st.at - AWAY));
     const marks = $('marks'); marks.className = list.length > 7 ? 'many' : '';
@@ -138,6 +138,7 @@ const Station = (() => {
   const v = new T.Vector3(), room = { top: 72, foot: 0, at: 0 };
   function update(dt, camera, W, H) {
     if (job) { const j = job; j.t += dt; const u = min(1, j.t / j.time); j.run(u); if (u === 1) { job = null; j.end(); } $('flash').hidden = !flash; $('flash').style.opacity = flash.toFixed(3); } else if (!$('flash').hidden) $('flash').hidden = true;
+    for (const q of gates) if (q.late) { q.root.position.x = q.late.x * Trail.side; q.root.rotation.y = q.late.turn * Trail.side; }
     const g = gates[held], c = K.calm; c.was = c.k; c.k += ((g ? 1 : 0) - c.k) * min(1, dt * 5); if (c.k < .004) c.k = 0; if (g) { c.from = Trail.s - 1; c.to = g.st.at + 1.8; }
     let first = true; for (const q of gates) { const gone = Trail.passed(q.i); q.ring.visible = (gone || first) && !(open && q === g); if (!gone) first = false; }        // רואים רק את השער הבא
     const way = (Trail.s / Trail.last * 100).toFixed(1); if (way !== done) $('done').firstElementChild.style.width = (done = way) + '%';

@@ -155,6 +155,25 @@ function Parts(K) {
     face.position.copy(f.p).add(new V(0, R - .02, 0)); face.rotation.y = Math.atan2(-f.t.x, -f.t.z); K.add(face, D + 2.9, D + 3);
   }
 
+  /* אף ענק של כלב: שער הכניסה לגוף דרך הנחיר. R הוא רדיוס הנחיר, והנחיר השני לידו */
+  function dogNose(D, R = 2.3) {
+    const fur = mat('#b9783e', { roughness: .95 }), pale = mat('#f3e2c8', { roughness: .95 }), ink = wet('#2a2224', { roughness: .38 }), face = new T.Group(), f = Trail.frame(D + 3), X = 2.9, hole = (x, k = 0) => { const h = new T.Path(); h.absellipse(x, 0, R + k, R + k, 0, PI * 2); return h; };
+    const plate = (draw, m, z, d, b, two, k) => { const g = new T.Shape(); draw(g); g.holes.push(hole(0, k)); if (two) g.holes.push(hole(X * 2, k)); return mesh(new T.ExtrudeGeometry(g, { depth: d, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 6, curveSegments: 44 }), m, 0, 0, z); };
+    face.add(plate(g => g.absellipse(X, .35, 6.3, 3.7, 0, PI * 2), ink, -.2, .5, .42, true, .44), plate(g => g.absellipse(X, -.2, 9.4, 6.2, 0, PI * 2), pale, -1.2, .4, .4, false, .5), plate(g => g.absellipse(X, 4, 12.5, 9.5, 0, PI * 2), fur, -2.4, .4, .4, false, .5),
+      K.ring(R + .1, .2, ink, 0, 0, .35, { n: 60 }), K.ring(R + .1, .2, ink, X * 2, 0, .35, { n: 60 }), mesh(new T.CircleGeometry(R + .6, 48), mat('#0e0809', { roughness: 1 }), X * 2, 0, -.3), box(.1, 3, .1, mat('#120c0d'), X, -2.6, .62), ball(1, mat('#fff', { roughness: .3 }), X - 2, 3.1, .55, { s: [.9, .16, .08], r: [0, 0, .12] }));
+    for (const q of [-1, 1]) face.add(ball(1, ink, X + q * 4.6, 8.6, -1.5, { s: [1.1, 1.2, .6] }), ball(.3, mat('#fff'), X + q * 4.6 - .35, 9.1, -.95), ball(1, mat('#8a5228', { roughness: .95 }), X + q * 11.6, 7.5, -2.2, { s: [2.2, 5.2, .9], r: [0, 0, q * .3] }));
+    face.position.copy(f.p).add(new V(0, R - .02, 0)); face.rotation.y = Math.atan2(-f.t.x, -f.t.z); K.add(face, D + 2.9, D + 3);
+  }
+  /* דבורת דבש, עם הראש לכיוון z. holes: פתחי האוויר מסומנים. flap: 1 כנפיים שעובדות, 0 כנפיים סגורות */
+  const bee = (r = .3, holes = false, flap = .25) => {
+    const dark = mat('#3a2614', { roughness: .7 }), gold = mat('#e8a82e', { roughness: .6 }), g = group(ball(1, mat('#a8742e', { roughness: 1 }), 0, 0, .25 * r, { s: [.42 * r, .42 * r, .46 * r] }), ball(1, dark, 0, -.06 * r, .84 * r, { s: [.32 * r, .32 * r, .24 * r] }));
+    for (let i = 0; i < 6; i++) { const u = i / 5, k = (.46 - .05 * i * u) * r * (i === 0 ? .8 : 1) * (i === 5 ? .62 : 1); g.add(ball(1, i % 2 ? dark : gold, 0, -.04 * r - u * .12 * r, (-.2 - i * .22) * r, { s: [k, k * .95, .2 * r] })); }
+    for (const q of [-1, 1]) { g.add(ball(1, wet('#14100c'), q * .24 * r, 0, .92 * r, { s: [.1 * r, .2 * r, .14 * r] }), pipe([[q * .1 * r, .18 * r, 1 * r], [q * .2 * r, .38 * r, 1.14 * r], [q * .26 * r, .3 * r, 1.42 * r]], .024 * r, dark)); for (const z of [.45, .22, 0]) g.add(pipe([[q * .3 * r, -.25 * r, z * r], [q * .6 * r, -.42 * r, (z + .05) * r], [q * .66 * r, -.85 * r, (z - .08) * r]], .035 * r, dark));
+      const w = free(group(ball(1, clear('#eaf6ff', .5), q * .68 * r, 0, -.18 * r, { s: [.66 * r, .012 * r, .25 * r], r: [0, q * .35, 0] }), ball(1, clear('#eaf6ff', .45), q * .5 * r, -.01 * r, -.45 * r, { s: [.44 * r, .012 * r, .18 * r], r: [0, q * .6, 0] }))); w.position.set(q * .12 * r, .38 * r, .2 * r); if (!flap) w.rotation.y = -q * .75; g.add(w); if (flap) live(w, t => { w.rotation.z = q * (.15 + sin(t * 42) * .5 * flap); });
+      if (holes) for (let i = 0; i < 10; i++) { const z = i < 3 ? .5 - i * .22 : -.2 - (i - 3) * .165, k = i < 3 ? .41 : .45 - (i - 3) * .018, o = ring(.045 * r, .018 * r, glow('#3fd0ff', 1), q * k * r, -.04 * r, z * r, { r: [0, PI / 2, 0] }); g.add(o, small(.035 * r, mat('#0a0a0a'), q * k * r * .99, -.04 * r, z * r)); } }
+    return g;
+  };
+
   /* נוף של שדות, לחלונות וליציאות */
   let viewMap = null;
   const view = () => viewMap || (viewMap = canvas(512, 384, (g, w, h) => { const k = g.createLinearGradient(0, 0, 0, h * .6); k.addColorStop(0, '#5fb0ea'); k.addColorStop(1, '#e4f5ff'); g.fillStyle = k; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.85)'; for (const [x, y, r] of [[90, 80, 26], [122, 72, 34], [158, 84, 24], [340, 52, 22], [368, 46, 30], [402, 56, 22]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } for (const [c, y, a, q] of [['#8fc07a', 215, 16, 90], ['#6fae55', 245, 14, 130], ['#d9c05a', 290, 9, 170], ['#5d9c43', 325, 8, 120]]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, y + sin(x / q * 3) * a); g.lineTo(w, h); g.fill(); } g.fillStyle = '#3f7a35'; for (const [x, y, r] of [[60, 238, 15], [82, 244, 11], [430, 240, 17], [404, 248, 11], [250, 262, 9]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }));
@@ -166,5 +185,5 @@ function Parts(K) {
   const PUP = ['#b9783e', '#8a5a34', '#e0b070', '#4a3a32', '#f0e0c8', '#c98a50'];
   const pup = (k = .3, i = 0, o = {}) => K.animal('dog', { scale: k, sizes: { Head: 1.45 }, tint: coat(PUP[i % 6]), ...o });
 
-  return { view, exit, meadow, dogFace, lying, pup, coat, mouth, chest, dna, ball, small, box, soft, cyl, cone, ring, pipe, link, lump, lathe, redCell, discGeo, bacterium, virus, neutrophil, macrophage, antibody, bCell, tCell, memoryCell, bodyCell, syringe, oxygen, co2, water, methane, n2o, protein, aminos, starch, glucoses, lipid, crystal, enzyme, sperm, ovum, embryo, blastocyst, fetus, ovary, testis, brain, skinCut, thermometer, plate, sign, words, fan, hall, lamp, waterLine, feedPan, sprinkler, pond, drops, puff, arrow, lizard, aroundBall: around };
+  return { view, exit, meadow, dogFace, dogNose, bee, lying, pup, coat, mouth, chest, dna, ball, small, box, soft, cyl, cone, ring, pipe, link, lump, lathe, redCell, discGeo, bacterium, virus, neutrophil, macrophage, antibody, bCell, tCell, memoryCell, bodyCell, syringe, oxygen, co2, water, methane, n2o, protein, aminos, starch, glucoses, lipid, crystal, enzyme, sperm, ovum, embryo, blastocyst, fetus, ovary, testis, brain, skinCut, thermometer, plate, sign, words, fan, hall, lamp, waterLine, feedPan, sprinkler, pond, drops, puff, arrow, lizard, aroundBall: around };
 }
