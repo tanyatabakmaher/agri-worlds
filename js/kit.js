@@ -263,7 +263,7 @@ function Kit({ scene, loaded, uniforms, world, plan }) {
     const a = new Float32Array(n * 3), seeds = Array.from({ length: n }, () => [rnd() * (to - from), (rnd() - .5) * 2, rnd(), rnd() * 9]), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(a, 3));
     const o = new T.Points(g, new T.PointsMaterial({ color, size, map: shape || dotMap, transparent: true, opacity, depthWrite: false, blending: additive ? T.AdditiveBlending : T.NormalBlending, sizeAttenuation: true })); o.frustumCulled = false; add(o, from, to);
     const span = to - from, wrap = (v, m) => ((v % m) + m) % m;
-    live(o, t => { seeds.forEach(([u, x, y, k], i) => { const s = from + wrap(u + t * flow, span), f = Trail.raw(s), q = Trail.raw(s + .2).sub(f), l = hypot(q.x, q.z) || 1, d = x * wide + sin(t * .6 + k) * .25 + (move[0] * t) % .01; a[i * 3] = f.x - q.z / l * d; a[i * 3 + 1] = f.y + base + wrap(y * high + move[1] * t * (.7 + y * .5), high); a[i * 3 + 2] = f.z + q.x / l * d; }); g.attributes.position.needsUpdate = true; });
+    live(o, t => { o.material.opacity = opacity * (1 - api.calm.k); seeds.forEach(([u, x, y, k], i) => { const s = from + wrap(u + t * flow, span), f = Trail.raw(s), q = Trail.raw(s + .2).sub(f), l = hypot(q.x, q.z) || 1, d = x * wide + sin(t * .6 + k) * .25 + (move[0] * t) % .01; a[i * 3] = f.x - q.z / l * d; a[i * 3 + 1] = f.y + base + wrap(y * high + move[1] * t * (.7 + y * .5), high); a[i * 3 + 2] = f.z + q.x / l * d; }); g.attributes.position.needsUpdate = true; });
     return o;
   }
   /* גוף שנע לאורך המסלול שוב ושוב, למשל תאי דם */

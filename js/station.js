@@ -91,7 +91,8 @@ const Station = (() => {
     if (held < 0 || open || job) return;
     $('gate').hidden = true; mode('enter');
     job = { t: 0, time: .9, run(u) { dolly = u * u * (AWAY - .7); flash = max(0, u - .45) / .55; }, end() {
-      const g = gates[held]; dolly = 0; g.ring.visible = false; g.stage.visible = true; open = true; step = 0; turn = spun = 0; for (const s of g.st.steps) model(g, s.model); ui(); show(0, true); call.opened(); fade();
+      const g = gates[held]; dolly = 0; g.ring.visible = false; g.stage.visible = true; open = true; step = 0; for (const e of K.elements.values()) if (e.obj && e.s > g.st.at - AWAY - 1 && e.s < g.st.at && e.obj.visible) { e.obj.visible = false; away.push(e.obj); }        // גם מה שעומד לידינו לא מסתיר את הבמה
+      turn = spun = 0; for (const s of g.st.steps) model(g, s.model); ui(); show(0, true); call.opened(); fade();
     } };
   }
   const fade = () => { job = { t: 0, time: .55, run(u) { flash = 1 - u; }, end() { flash = 0; } }; };

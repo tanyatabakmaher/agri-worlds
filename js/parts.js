@@ -138,6 +138,23 @@ function Parts(K) {
       p.forEach((q, i) => g.add(pipe(q, .05, i ? A : B, { n: q.length * 3 }))); p[0].forEach((q, i) => { if (i % 1) return; const m = q.clone().add(p[1][i]).multiplyScalar(.5), k = i * 7 % 4; g.add(link(q.toArray(), m.toArray(), .028, c[k]), link(m.toArray(), p[1][i].toArray(), .028, c[k ^ 1])); }); K.add(g, a, b, parent); }
   }
 
+  /* אזור בחוץ לפני הכניסה לגוף: כר דשא עד המקום D, שבו מתחיל הגוף */
+  function meadow(D) {
+    const { fbm, smooth } = K;
+    const grass = col('#7fb44c'), dry = col('#b9b565'), high = (x, z) => { const c = Trail.raw(max(0, min(D, D + 4 - z))), d = abs(x - c.x); return smooth(11, 30, d) * (fbm(x * .05 + 7, z * .05 + 3) * 5 + .4) + smooth(34, 62, d) * 5; };
+    const land = (z0, z1, hole, from, to) => { const pos = [], cl = [], idx = [], c = new T.Color(), xs = []; for (let i = -26; i <= 26; i++) xs.push(Math.sign(i) * (abs(i) / 26) ** 1.7 * 62); const n = Math.round((z0 - z1) / 1.4); for (let i = 0; i <= n; i++) { const z = z0 + (z1 - z0) * i / n; xs.forEach((x, j) => { pos.push(x, high(x, z), z); c.copy(grass).lerp(dry, fbm(x * .12, z * .12) * .55).multiplyScalar(.84 + fbm(x * .8, z * .8) * .3); cl.push(c.r, c.g, c.b); if (i < n && j < xs.length - 1 && !(hole && abs(x) < hole && abs(xs[j + 1]) < hole)) { const a = i * xs.length + j, b = a + xs.length; idx.push(a, a + 1, b, b, a + 1, b + 1); } }); } const g = new T.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, envMapIntensity: .3 })); m.frustumCulled = false; K.add(m, from, to); };
+    land(Trail.raw(0).z + 19, 1, 0, 0, D); land(1, -24, 6.5, 0, D - 9); land(-24, -60, 0, 0, D - 9);
+    K.height = high;
+  }
+  /* פני כלב ענקיות: שער הכניסה לגוף דרך הפה */
+  function dogFace(D) {
+    const fur = mat('#b9783e', { roughness: .95 }), pale = mat('#f3e2c8', { roughness: .95 }), ink = wet('#1f1a1a'), R = 3.62, face = new T.Group(), f = Trail.frame(D + 3);
+    const plate = (r, m, z, sx, sy, y) => { const g = new T.Shape(); g.absellipse(0, y, r * sx, r * sy, 0, PI * 2); const h = new T.Path(); h.absellipse(0, 0, R + .42, R + .42, 0, PI * 2); g.holes.push(h); const o = mesh(new T.ExtrudeGeometry(g, { depth: .5, bevelEnabled: true, bevelSize: .35, bevelThickness: .35, bevelSegments: 4, curveSegments: 40 }), m, 0, 0, z); return o; };
+    face.add(plate(5, pale, -.5, 1, .98, .35), plate(7, fur, -1.9, 1.02, 1.12, 2.1), K.ring(R + .24, .24, wet('#7a2c34'), 0, 0, .25, { n: 60 }), ball(1, ink, 0, R + 1.05, .75, { s: [1.15, .78, .7] }), ball(.22, mat('#fff'), -.35, R + 1.35, 1.3, { s: [.3, .14, .1] }));
+    for (const q of [-1, 1]) face.add(ball(1, ink, q * 2.5, R + 2.9, .05, { s: [.72, .8, .5] }), ball(.2, mat('#fff'), q * 2.5 - .25, R + 3.2, .45), ball(1, mat('#8a5228', { roughness: .95 }), q * 6.2, R + 1.9, -.9, { s: [1.5, 3.3, .8], r: [0, 0, q * .35] }));
+    face.position.copy(f.p).add(new V(0, R - .02, 0)); face.rotation.y = Math.atan2(-f.t.x, -f.t.z); K.add(face, D + 2.9, D + 3);
+  }
+
   /* נוף של שדות, לחלונות וליציאות */
   let viewMap = null;
   const view = () => viewMap || (viewMap = canvas(512, 384, (g, w, h) => { const k = g.createLinearGradient(0, 0, 0, h * .6); k.addColorStop(0, '#5fb0ea'); k.addColorStop(1, '#e4f5ff'); g.fillStyle = k; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.85)'; for (const [x, y, r] of [[90, 80, 26], [122, 72, 34], [158, 84, 24], [340, 52, 22], [368, 46, 30], [402, 56, 22]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } for (const [c, y, a, q] of [['#8fc07a', 215, 16, 90], ['#6fae55', 245, 14, 130], ['#d9c05a', 290, 9, 170], ['#5d9c43', 325, 8, 120]]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, y + sin(x / q * 3) * a); g.lineTo(w, h); g.fill(); } g.fillStyle = '#3f7a35'; for (const [x, y, r] of [[60, 238, 15], [82, 244, 11], [430, 240, 17], [404, 248, 11], [250, 262, 9]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }));
@@ -149,5 +166,5 @@ function Parts(K) {
   const PUP = ['#b9783e', '#8a5a34', '#e0b070', '#4a3a32', '#f0e0c8', '#c98a50'];
   const pup = (k = .3, i = 0, o = {}) => K.animal('dog', { scale: k, sizes: { Head: 1.45 }, tint: coat(PUP[i % 6]), ...o });
 
-  return { view, exit, lying, pup, coat, mouth, chest, dna, ball, small, box, soft, cyl, cone, ring, pipe, link, lump, lathe, redCell, discGeo, bacterium, virus, neutrophil, macrophage, antibody, bCell, tCell, memoryCell, bodyCell, syringe, oxygen, co2, water, methane, n2o, protein, aminos, starch, glucoses, lipid, crystal, enzyme, sperm, ovum, embryo, blastocyst, fetus, ovary, testis, brain, skinCut, thermometer, plate, sign, words, fan, hall, lamp, waterLine, feedPan, sprinkler, pond, drops, puff, arrow, lizard, aroundBall: around };
+  return { view, exit, meadow, dogFace, lying, pup, coat, mouth, chest, dna, ball, small, box, soft, cyl, cone, ring, pipe, link, lump, lathe, redCell, discGeo, bacterium, virus, neutrophil, macrophage, antibody, bCell, tCell, memoryCell, bodyCell, syringe, oxygen, co2, water, methane, n2o, protein, aminos, starch, glucoses, lipid, crystal, enzyme, sperm, ovum, embryo, blastocyst, fetus, ovary, testis, brain, skinCut, thermometer, plate, sign, words, fan, hall, lamp, waterLine, feedPan, sprinkler, pond, drops, puff, arrow, lizard, aroundBall: around };
 }

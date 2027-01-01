@@ -149,8 +149,8 @@ const WORLDS = [
         { kind: 'pancreas', name: 'לבלב' },
         { kind: 'lipid', name: 'טריגליצריד' },
         { kind: 'starch', name: 'עמילן וגלוקוז' },
-        { kind: 'vitamins', name: 'ויטמינים' },
         { kind: 'villi', name: 'מעי דק' },
+        { kind: 'vitamins', name: 'ויטמינים' },
         { kind: 'minerals', name: 'מים ומינרלים' },
         { kind: 'colon', name: 'מעי גס' },
         { kind: 'out', name: 'פי הטבעת' }

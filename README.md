@@ -13,7 +13,7 @@ HTML, CSS ו-JavaScript רגילים, בלי שלב בנייה. הספרייה �
 | ויסות חום על ידי החקלאי | לולים, אורוות, רפת ומחלבה |
 | מערכת החיסון | חווה שבה לומדים על מחלות והדבקה, כניסה דרך הפה של כלב, ומשם לאורך הגוף ובתוך הדם |
 | מערכת הנשימה | דרכי הנשימה, הריאות, ורכיבה על כדורית דם אל התאים |
-| מערכת העיכול | מהפה ועד פי הטבעת |
+| מערכת העיכול | אזור האכלה במשק, כניסה דרך הפה של כלב, ומשם דרך הוושט, הקיבה והמעיים עד פי הטבעת |
 | מערכת הרבייה | הרחם, קרני הרחם והחצוצרות, הפריה והשתרשות |
 | כלבים | כלבה בהיריון, גורים, גזעים שונים והליכה על הפרווה |
 
@@ -24,7 +24,7 @@ HTML, CSS ו-JavaScript רגילים, בלי שלב בנייה. הספרייה �
 - **המנוע** ב-`js/engine.js`: תאורה, מצלמה, תוויות ולחיצה על אלמנטים.
 - **ארגז הכלים** ב-`js/kit.js` (קרקע, דופן של צינור, צמחים, חיות, אלמנטים) וב-`js/parts.js` (תאים, מולקולות ואיברים).
 - **כל עולם** בקובץ משלו ב-`js/worlds`. הדגמים ב-`assets/models`.
-- **תחנות הלימוד**: שער זהב זהה בכל העולמות, ובפנים דגם שמתקדם בצעדים ושאלה בסוף. המנגנון ב-`js/station.js`, הטקסטים ב-`data/stations.js`, והדגמים ב-`js/stages`. במערכת החיסון יש 13 תחנות: שבע על מחלות והדבקה בחווה שבתחילת המסע, ושש על קווי ההגנה והחיסונים בתוך הגוף. בעולמות האחרים עדיין אין תחנות.
+- **תחנות הלימוד**: שער זהב זהה בכל העולמות, ובפנים דגם שמתקדם בצעדים ושאלה בסוף. המנגנון ב-`js/station.js`, הטקסטים ב-`data/stations.js`, והדגמים ב-`js/stages`. במערכת החיסון יש 13 תחנות: שבע על מחלות והדבקה בחווה שבתחילת המסע, ושש על קווי ההגנה והחיסונים בתוך הגוף. במערכת העיכול יש 16 תחנות: שתיים באזור ההאכלה, ו-14 לאורך הגוף. בעולמות האחרים עדיין אין תחנות.
 - **ההסברים** ב-`data/cards.js`, והתצוגה שלהם ב-`js/card.js`. הציורים ב-`assets/elements` וב-`assets/extras`.
 - **שורת מצב** בתחתית המסך מציגה את מספר הגרסה. לחיצה עליה פותחת יומן קצר של מה שעבד ומה שנכשל בטלפון הזה. היומן לא נשמר ולא נשלח.
 
@@ -47,6 +47,8 @@ HTML, CSS ו-JavaScript רגילים, בלי שלב בנייה. הספרייה �
 - [השליה של הכלבה](https://placentation.ucsd.edu/dog.html), University of California San Diego.
 - לומדת מערכת החיסון, שעליה מבוססות רוב התחנות בעולם מערכת החיסון. הטקסטים במילים שלנו.
 - המספרים בתחנות: [דוח השירותים הווטרינריים 2024](https://www.gov.il/BlobFolder/guide/dohot-shnatim-vet/he/annual_report_of_eterinary_ervices_and_livestock_health_2024.pdf), [שאלות ותשובות על כלבת](https://www.gov.il/BlobFolder/guide/rabies_kills/he/questions_and_answers_about_rabies.pdf), [כלבת ב-2025](https://www.israelhayom.co.il/health/article/21075673), [מקרי המוות ב-1996 וב-1997](https://wwwnc.cdc.gov/eid/article/5/2/99-0227), [מקרה המוות ב-2026](https://www.ice.co.il/health/news/article/1140002), [שטיפת פצע, WHO](https://www.who.int/News-Room/Fact-Sheets/Detail/Rabies), [חיסון 70% מהכלבים, WOAH](https://www.woah.org/en/article/stepping-up-dog-population-management-to-achieve-rabies-elimination/), [משקל כלבים, APOP](https://petobesityprevention.org/2022-state-of-pet-obesity-report-summary), [זמן ההדבקה מקרצייה](https://pmc.ncbi.nlm.nih.gov/articles/PMC12093681/), [תקנות ההסגר](https://faolex.fao.org/docs/pdf/isr21083.pdf).
+- לומדת מערכת העיכול, שעליה מבוססות התחנות בעולם מערכת העיכול. הטקסטים במילים שלנו.
+- הבדיקות בתחנות העיכול: [הרוק של הכלב](https://pmc.ncbi.nlm.nih.gov/articles/PMC5969230/), [ספיגת המים במעיים](https://openstax.org/books/anatomy-and-physiology/pages/23-5-the-small-and-large-intestines), [פירוק וספיגה של רכיבי המזון](https://openstax.org/books/anatomy-and-physiology-2e/pages/23-7-chemical-digestion-and-absorption-a-closer-look), [האנרגיה בשומן ובפחמימות](https://openstax.org/books/nutrition/pages/2-2-fats), [העיכול של מעלי גירה](https://extension.umn.edu/dairy-nutrition/ruminant-digestive-system) מאוניברסיטת מינסוטה, ו[ויטמינים אצל כלבים](https://purinainstitute.com/sites/default/files/2024-02/HOT-TOPIC-Vitamins-in-pet-food.pdf) מ-Purina Institute.
 - [OpenStax Anatomy and Physiology 2e](https://openstax.org/details/books/anatomy-and-physiology-2e), לבדיקת הצורה של איברים ותאים. הספר עוסק באדם.
 
 העולמות הם הדמיה ולא צילום. הגדלים, המרחקים והצבעים בתוך הגוף הותאמו כדי שיהיה אפשר ללכת ולראות.
