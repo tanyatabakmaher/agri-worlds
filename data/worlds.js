@@ -9,14 +9,14 @@
   tint      גוון בהיר לרקע הכרטיס
 
   layer     השכבה הקסומה:
-    path      furrows | ice-fire | wind | vessel | bubbles | folds | helix
+    path      furrows | ice-fire | wind | vessel | bubbles | folds | helix | paws
     colors    צבעי השביל, מהקרוב לרחוק
     glow      צבע הנקודות הזוהרות
     elements  מה עומד לצד השביל, לפי הסדר. kind הוא קובץ ב-assets/elements, name השם שמופיע עליו מקרוב,
               size גובה במטרים, float: מרחף, zone: cold או hot, לחלק הקר או החם של השביל (לא חובה)
     tube      צבעי הדופן השקופה, בעולמות שהולכים בתוך צינור (לא חובה)
     particles kind: leaf | spark | snow | feather | wind | redcell | cell | antibody |
-                    air | bubble | grain | drop | egg | swimmer | star
+                    air | bubble | grain | drop | egg | swimmer | star | paw
               count: כמה,  move: fall | rise | drift | side,  colors: צבעים,
               from/to: טווח גובה במסך (לא חובה)
 */
@@ -215,6 +215,36 @@ const WORLDS = [
         { kind: 'egg', count: 7, move: 'drift', colors: ['#ffd98a', '#ffb7c8'] },
         { kind: 'swimmer', count: 13, move: 'side', colors: ['#ffffff', '#ffe3ee'] },
         { kind: 'star', count: 14, move: 'rise', colors: ['#fff3c0', '#ffc2dc'] }
+      ]
+    }
+  },
+  {
+    id: 'dogs',
+    name: 'כלבים',
+    about: 'עור ופרווה, ייחום והמלטה, התפתחות הגור, יצרי התנהגות, מחלות וחיסונים ותנאי גידול נאותים.',
+    art: 'assets/dogs.svg', backdrop: 'assets/bg-dogs.svg',
+    color: '#6a3d8f', tint: '#ecdffa',
+    layer: {
+      path: 'paws', colors: ['#e3bd84', '#f0d9ae', '#d9a86a'], glow: '#ffd98a',
+      elements: [
+        { kind: 'coat', name: 'פרווה כפולה', size: .8 },
+        { kind: 'dog-skin', name: 'שכבות העור', size: .6, float: true },
+        { kind: 'estrus', name: 'מחזור הייחום', size: .6, float: true },
+        { kind: 'nursing', name: 'המלטה והנקה', size: .7 },
+        { kind: 'stages', name: 'שלבי ההתפתחות', size: .75 },
+        { kind: 'social', name: 'חיברות', size: .9 },
+        { kind: 'sniff', name: 'יצר הרחה', size: .75 },
+        { kind: 'guard', name: 'יצר הגנה ושמירה', size: .85 },
+        { kind: 'play', name: 'יצר משחק', size: .8 },
+        { kind: 'rabies', name: 'כלבת', size: .75 },
+        { kind: 'tick', name: 'קרצייה', size: .45, float: true },
+        { kind: 'dog-vax', name: 'חיסונים לכלב', size: .55, float: true },
+        { kind: 'kennel', name: 'תנאי גידול נאותים', size: .9 },
+        { kind: 'law', name: 'חוק צער בעלי חיים', size: .55, float: true }
+      ],
+      particles: [
+        { kind: 'paw', count: 12, move: 'rise', colors: ['#b98be0', '#ffd98a', '#ffffff'] },
+        { kind: 'leaf', count: 9, move: 'fall', colors: ['#8fd44f', '#d6ec6c'] }
       ]
     }
   }

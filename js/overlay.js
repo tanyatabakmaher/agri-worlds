@@ -213,6 +213,22 @@ const Overlay = (() => {
         g.strokeStyle = 'rgba(130,35,50,.45)'; g.lineWidth = Math.max(.7, p.m * .006); g.stroke();
       });
     },
+    paws(g) {                                        // שביל עפר בפארק, עם עקבות של כלב לאורכו
+      road(g, ['#86b85a', '#a6cf6a'], layer.colors);
+      for (const o of [-.82, .82]) rail(g, p => o + Math.sin(p.u * wave(40)) * .05, .014, () => '#c99a5e');
+      along(.3, (p, k) => {
+        const [x, y] = across(p, k % 2 ? .34 : -.34), s = p.m * .05, q = Math.max(.25, p.q);
+        g.fillStyle = '#8a5a34';
+        g.beginPath(); g.ellipse(x, y + s * .5 * q, s * .85, s * .7 * q, 0, 0, TAU); g.fill();
+        for (const [a, b] of [[-1.05, -.35], [-.4, -1], [.4, -1], [1.05, -.35]]) { g.beginPath(); g.ellipse(x + a * s, y + b * s * q, s * .32, s * .46 * q, 0, 0, TAU); g.fill(); }
+      });
+      along(.72, (p, k) => {
+        const d = k % 2 ? 1 : -1, [x, y] = across(p, d * 1.28), s = p.m * .09;
+        g.strokeStyle = k % 3 ? '#3f8a3a' : '#5da83f'; g.lineWidth = Math.max(1, s * .16); g.lineCap = 'round'; g.beginPath();
+        for (const a of [-.45, -.1, .3]) { g.moveTo(x + a * s * .5, y); g.quadraticCurveTo(x + a * s * .6, y - s * .6, x + a * s * 1.6, y - s * (1.1 - Math.abs(a) * .5)); }
+        g.stroke();
+      });
+    },
     helix(g) {                                       // הסולם של ה-DNA הוא השביל: שני גדילים ומדרגות
       const a = p => Math.sin(p.u * wave(24)) * 1.35, b = p => -a(p);
       ribbon(g, 1.5, .28, () => '#c86ab0');
@@ -351,9 +367,10 @@ const Overlay = (() => {
     grain(g, c) { g.fillStyle = c; g.beginPath(); g.ellipse(0, 0, .9, .52, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(90,50,10,.55)'; g.lineWidth = .09; g.beginPath(); g.moveTo(-.65, 0); g.lineTo(.65, 0); g.stroke(); },
     drop(g, c) { g.fillStyle = c; g.beginPath(); g.moveTo(0, -.95); g.bezierCurveTo(.3, -.4, .62, -.1, .62, .3); g.arc(0, .3, .62, 0, Math.PI); g.bezierCurveTo(-.62, -.1, -.3, -.4, 0, -.95); g.fill(); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = .1; g.lineCap = 'round'; g.beginPath(); g.arc(0, .3, .38, 2, 3.1); g.stroke(); },
     egg(g, c) { let f = g.createRadialGradient(0, 0, .5, 0, 0, 1); f.addColorStop(0, rgba(c, .75)); f.addColorStop(1, rgba(c, 0)); g.fillStyle = f; g.fillRect(-1, -1, 2, 2); f = g.createRadialGradient(-.2, -.2, .05, 0, 0, .66); f.addColorStop(0, '#fff'); f.addColorStop(1, c); g.fillStyle = f; g.beginPath(); g.arc(0, 0, .64, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = .06; g.stroke(); g.fillStyle = 'rgba(214,72,110,.8)'; g.beginPath(); g.arc(.1, .06, .22, 0, TAU); g.fill(); },
+    paw(g, c) { g.fillStyle = c; g.beginPath(); g.ellipse(0, .36, .52, .44, 0, 0, TAU); g.fill(); for (const [x, y] of [[-.68, -.14], [-.26, -.56], [.26, -.56], [.68, -.14]]) { g.beginPath(); g.ellipse(x, y, .2, .29, x * .4, 0, TAU); g.fill(); } },
     swimmer(g, c) { g.fillStyle = g.strokeStyle = c; g.beginPath(); g.ellipse(.68, 0, .27, .18, 0, 0, TAU); g.fill(); g.lineWidth = .08; g.lineCap = 'round'; g.beginPath(); g.moveTo(.45, 0); g.bezierCurveTo(.1, -.35, -.2, .35, -.5, 0); g.quadraticCurveTo(-.7, -.2, -.92, .05); g.stroke(); }
   };
-  const SIZE = { spark: 9, star: 9, leaf: 12, snow: 9, feather: 16, wind: 52, redcell: 10, cell: 25, antibody: 12, air: 13, bubble: 13, grain: 9, drop: 10, egg: 25, swimmer: 19 };
+  const SIZE = { spark: 9, star: 9, leaf: 12, snow: 9, feather: 16, wind: 52, redcell: 10, cell: 25, antibody: 12, air: 13, bubble: 13, grain: 9, drop: 10, egg: 25, swimmer: 19, paw: 11 };
   const LEVEL = { wind: 1, swimmer: 1 };           // צורות שנשארות אופקיות
 
   function sprite(kind, color, r) {
