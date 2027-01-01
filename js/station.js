@@ -112,7 +112,7 @@ const Station = (() => {
   function show(i, now) {
     const g = gates[held], { steps: list, src, ask, name } = g.st, last = i === list.length, s = list[min(i, list.length - 1)];
     step = i; next = model(g, s.model); if (now) { if (shown) shown.visible = false; shown = next; shown.visible = true; grow = 1; } spun = 0;
-    $('st-name').textContent = name; $('st-src').textContent = last ? '' : 'מקור: ' + src; $('st-src').hidden = last;
+    $('st-name').textContent = name; $('st-src').textContent = last ? '' : 'מקור: ' + (s.src || src); $('st-src').hidden = last;
     $('st-title').textContent = last ? 'בדיקה קצרה' : s.title; $('st-text').textContent = last ? ask.q : s.text;
     const more = !last && s.more; $('st-more').hidden = !more; $('st-more').setAttribute('aria-expanded', 'false'); $('st-more').textContent = 'עוד פרטים'; $('st-table').hidden = true;
     $('st-table').replaceChildren(...(more || []).flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));

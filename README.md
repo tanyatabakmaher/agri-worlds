@@ -45,6 +45,8 @@ HTML, CSS ו-JavaScript רגילים, בלי שלב בנייה. הספרייה �
 - [מסמך על תכנון ובנייה של אורוות](https://www.gov.il/BlobFolder/reports/tichnun-bnia-urvot/he/animals_health_tichnun_bnia_urvot.pdf), משרד החקלאות. טיוטה.
 - [משק הבקר והחלב, גיליון 408](https://akol.co.il/icbaapp/articles/0408/408.2020.33.pdf), 2020.
 - [השליה של הכלבה](https://placentation.ucsd.edu/dog.html), University of California San Diego.
+- לומדת מערכת החיסון, שעליה מבוססות רוב התחנות בעולם מערכת החיסון. הטקסטים במילים שלנו.
+- המספרים בתחנות: [דוח השירותים הווטרינריים 2024](https://www.gov.il/BlobFolder/guide/dohot-shnatim-vet/he/annual_report_of_eterinary_ervices_and_livestock_health_2024.pdf), [שאלות ותשובות על כלבת](https://www.gov.il/BlobFolder/guide/rabies_kills/he/questions_and_answers_about_rabies.pdf), [כלבת ב-2025](https://www.israelhayom.co.il/health/article/21075673), [מקרי המוות ב-1996 וב-1997](https://wwwnc.cdc.gov/eid/article/5/2/99-0227), [מקרה המוות ב-2026](https://www.ice.co.il/health/news/article/1140002), [שטיפת פצע, WHO](https://www.who.int/News-Room/Fact-Sheets/Detail/Rabies), [חיסון 70% מהכלבים, WOAH](https://www.woah.org/en/article/stepping-up-dog-population-management-to-achieve-rabies-elimination/), [משקל כלבים, APOP](https://petobesityprevention.org/2022-state-of-pet-obesity-report-summary), [זמן ההדבקה מקרצייה](https://pmc.ncbi.nlm.nih.gov/articles/PMC12093681/), [תקנות ההסגר](https://faolex.fao.org/docs/pdf/isr21083.pdf).
 - [OpenStax Anatomy and Physiology 2e](https://openstax.org/details/books/anatomy-and-physiology-2e), לבדיקת הצורה של איברים ותאים. הספר עוסק באדם.
 
 העולמות הם הדמיה ולא צילום. הגדלים, המרחקים והצבעים בתוך הגוף הותאמו כדי שיהיה אפשר ללכת ולראות.
