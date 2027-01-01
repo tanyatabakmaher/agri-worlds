@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1f6a8f">
 <link rel="icon" href="assets/intro.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/suez-one-hebrew-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=21">
+<link rel="stylesheet" href="css/style.css?v=22">
 </head>
 <body>
 
@@ -52,7 +52,7 @@
   <p id="walk" hidden></p>
   <div id="opening" role="status" hidden><p>בונים את העולם…</p><i><b id="bar"></b></i></div>
   <div id="notice" role="status" hidden><p id="notice-text"></p></div>
-  <div id="done" aria-hidden="true"><i></i></div>
+  <div id="done" aria-hidden="true"><i></i><span id="marks"></span></div>
   <button id="ahead" type="button" hidden>מבט קדימה</button>
   <div id="controls">
     <button id="right" type="button" disabled>ימינה</button>
@@ -61,6 +61,27 @@
   </div>
   <button id="state" type="button" aria-label="מצב העולם והיומן"></button>
   <pre id="log" dir="ltr" hidden></pre>
+  <!-- תחנת לימוד: בחירה ליד השער, והחלון שבתוך התחנה -->
+  <div id="gate" class="panel" role="group" aria-labelledby="gate-name" hidden>
+    <h3 id="gate-name"></h3>
+    <p id="gate-about"></p>
+    <div class="nav"><button id="gate-in" type="button">כניסה לתחנה</button><button id="gate-on" class="soft" type="button">להמשיך ללכת</button></div>
+  </div>
+  <div id="station" role="dialog" aria-labelledby="st-title" hidden>
+    <div class="bar"><button id="st-exit" type="button">יציאה מהתחנה</button><strong id="st-name"></strong></div>
+    <div id="st-sheet" class="panel">
+      <div id="st-body" aria-live="polite">
+        <h3 id="st-title" tabindex="-1"></h3>
+        <p id="st-text"></p>
+        <div id="st-ask"></div>
+        <p id="st-why"></p>
+        <dl id="st-table" hidden></dl>
+        <div class="under"><button id="st-more" type="button" aria-expanded="false"></button><small id="st-src"></small></div>
+      </div>
+      <div class="nav"><button id="st-prev" class="soft" type="button">הקודם</button><span id="st-dots" role="img"></span><button id="st-next" type="button">הבא</button></div>
+    </div>
+  </div>
+  <div id="flash" aria-hidden="true" hidden></div>
   <div id="card" role="dialog" aria-modal="true" aria-labelledby="card-name" hidden>
     <article>
       <div class="card-top">
@@ -90,24 +111,27 @@
 </section>
 
 <noscript><p>כדי לשחק צריך להפעיל JavaScript בדפדפן.</p></noscript>
-<script src="data/worlds.js?v=21"></script>
-<script src="data/cards.js?v=21"></script>
-<script src="js/log.js?v=21"></script>
-<script src="js/steps.js?v=21"></script>
-<script src="js/lib/three.js?v=21"></script>
-<script src="js/trail.js?v=21"></script>
-<script src="js/parts.js?v=21"></script>
-<script src="js/kit.js?v=21"></script>
-<script src="js/card.js?v=21"></script>
-<script src="js/engine.js?v=21"></script>
-<script src="js/worlds/intro.js?v=21"></script>
-<script src="js/worlds/heat-animals.js?v=21"></script>
-<script src="js/worlds/heat-farmer.js?v=21"></script>
-<script src="js/worlds/immune.js?v=21"></script>
-<script src="js/worlds/breathing.js?v=21"></script>
-<script src="js/worlds/digestion.js?v=21"></script>
-<script src="js/worlds/reproduction.js?v=21"></script>
-<script src="js/worlds/dogs.js?v=21"></script>
-<script src="js/app.js?v=21"></script>
+<script src="data/worlds.js?v=22"></script>
+<script src="data/cards.js?v=22"></script>
+<script src="data/stations.js?v=22"></script>
+<script src="js/log.js?v=22"></script>
+<script src="js/steps.js?v=22"></script>
+<script src="js/lib/three.js?v=22"></script>
+<script src="js/trail.js?v=22"></script>
+<script src="js/parts.js?v=22"></script>
+<script src="js/kit.js?v=22"></script>
+<script src="js/card.js?v=22"></script>
+<script src="js/station.js?v=22"></script>
+<script src="js/engine.js?v=22"></script>
+<script src="js/worlds/intro.js?v=22"></script>
+<script src="js/worlds/heat-animals.js?v=22"></script>
+<script src="js/worlds/heat-farmer.js?v=22"></script>
+<script src="js/worlds/immune.js?v=22"></script>
+<script src="js/worlds/breathing.js?v=22"></script>
+<script src="js/worlds/digestion.js?v=22"></script>
+<script src="js/worlds/reproduction.js?v=22"></script>
+<script src="js/worlds/dogs.js?v=22"></script>
+<script src="js/stages/immune.js?v=22"></script>
+<script src="js/app.js?v=22"></script>
 </body>
 </html>

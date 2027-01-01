@@ -123,3 +123,38 @@ body[data-screen=world]{overflow:hidden}
 
 #home footer{text-align:center;padding:18px 0 8px}
 #home footer a{color:#fff;font-size:14px;display:inline-block;padding:10px 14px}
+
+/* ---- תחנות הלימוד ---- */
+#marks b{position:absolute;top:50%;width:24px;height:24px;border-radius:50%;transform:translate(50%,-50%);background:#fff;border:3px solid var(--color);color:var(--color);font:800 13px/18px Assistant,Arial,sans-serif;text-align:center}
+#marks b.done{background:#ffd84a}
+#world[data-mode=gate] :is(#controls,#walk,#done,#state,#ahead,#tags),#world:is([data-mode=station],[data-mode=enter]) :is(#controls,#walk,#done,#state,#ahead,#tags),#world:is([data-mode=station],[data-mode=enter])>.bar{visibility:hidden}
+.panel{position:absolute;inset:auto 12px calc(14px + var(--bottom));max-width:520px;margin-inline:auto;background:#fff;border-radius:26px;padding:16px 18px;box-shadow:0 6px 24px #0006}
+.panel[hidden],#station[hidden],#flash[hidden]{display:none}
+.panel h3{margin:0;font:400 24px/1.2 "Suez One",serif;color:var(--color);outline:none}
+.panel p{margin:5px 0 0;font-size:17px;line-height:1.45;text-wrap:pretty}
+.nav{display:flex;align-items:center;gap:10px;margin-top:12px}
+.nav button{min-height:52px;padding:0 20px;border-radius:17px;background:var(--color);color:#fff;font:400 19px/1.1 "Suez One",serif}
+.nav button.soft{background:var(--tint);color:var(--color)}
+.nav button:disabled{opacity:.4}
+#gate-in{flex:1.3}#gate-on{flex:1}
+#station{position:absolute;inset:0;z-index:4;pointer-events:none}
+#station>*{pointer-events:auto}
+#station .bar{pointer-events:none}
+#st-exit{pointer-events:auto;min-height:46px;padding:0 18px;border-radius:23px;background:#fff;color:var(--ink);font-weight:700;box-shadow:0 2px 8px #0003;flex:none}
+#st-name{background:var(--color);color:#fff;font:400 18px/1.2 "Suez One",serif;padding:10px 16px;border-radius:18px;text-align:center}
+#st-sheet{display:flex;flex-direction:column;max-height:66%}
+#st-body{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;min-height:0}
+#st-dots{flex:1;display:flex;gap:6px;justify-content:center}
+#st-dots i{width:9px;height:9px;border-radius:5px;background:#17352c2e}
+#st-dots i.on{width:22px;background:var(--color)}
+.under{display:flex;align-items:center;justify-content:space-between;flex-direction:row-reverse;gap:12px;margin-top:6px;min-height:20px}
+.under small{font-size:13.5px}
+#st-more{min-height:40px;padding:0 14px;border-radius:14px;background:var(--tint);color:var(--color);font-weight:700;font-size:16px}
+#st-more[hidden],#st-why[hidden],#st-ask[hidden],#st-table[hidden]{display:none}
+#st-table{margin-top:10px;border-top:1px solid #17352c26}
+#st-table dt{font-weight:800;color:var(--color);margin-top:8px;font-size:16.5px}
+#st-table dd{margin:0;font-size:16.5px;line-height:1.4}
+#st-ask button{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:50px;margin-top:8px;padding:8px 14px;align-items:center;border:2px solid #17352c2e;border-radius:16px;background:#fff;color:var(--ink);font-weight:700;font-size:17px;text-align:start}
+#st-ask .right{border-color:#2e8b57;background:#e6f5ec;color:#1d6b40}
+#st-ask .wrong{border-color:#c2492f;background:#fdece7;color:#8e2f1a}
+#flash{position:absolute;inset:0;z-index:6;pointer-events:none;background:radial-gradient(circle at 50% 42%,#fffef4 0 24%,#fff3c0 48%,#ffd45a 78%,#ffbf2e)}

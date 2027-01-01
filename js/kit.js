@@ -268,14 +268,15 @@ function Kit({ scene, loaded, uniforms, world, plan }) {
   }
   /* גוף שנע לאורך המסלול שוב ושוב, למשל תאי דם */
   function drift(obj, { from, to, dx = 0, dy = 1, speed = .6, wob = .25, tumble = .5, phase = rnd() }) {
-    add(obj, from, to); const span = to - from, k = phase * 9;
-    return live(obj, (t, dt) => { const s = from + (((phase * span + t * speed) % span) + span) % span, f = Trail.frame(s); obj.position.copy(f.p).addScaledVector(f.r, dx + sin(t * .7 + k) * wob); obj.position.y += dy + sin(t * .9 + k * 2) * wob * .6; obj.rotation.x += tumble * dt; obj.rotation.z += tumble * .6 * dt; });
+    add(obj, from, to); const span = to - from, k = phase * 9, size = obj.scale.clone();
+    return live(obj, (t, dt) => { const s = from + (((phase * span + t * speed) % span) + span) % span, f = Trail.frame(s); obj.position.copy(f.p).addScaledVector(f.r, dx + sin(t * .7 + k) * wob); obj.position.y += dy + sin(t * .9 + k * 2) * wob * .6; obj.rotation.x += tumble * dt; obj.rotation.z += tumble * .6 * dt; const c = api.calm; if (c.k || c.was) obj.scale.copy(size).multiplyScalar(s > c.from && s < c.to ? 1.001 - c.k : 1); });
   }
 
   const api = {
-    T, V, scene, world, both, branch, other, elements, ranged, uniforms, rnd, between, noise, fbm, smooth, along, shades, alongColor, col, mat, wet, clear, glow, canvas, flesh, bumps, add, spot, put, element, group, mesh, tick: null, each: tick, live, free, packAll, float, spin,
+    T, V, scene, world, both, branch, other, elements, ranged, uniforms, rnd, between, noise, fbm, smooth, along, shades, alongColor, col, mat, wet, clear, glow, canvas, flesh, bumps, add, spot, put, element, group, mesh, tick: null, each: tick, live, free, pack, packAll, float, spin,
     prop, animal, recolor, many, keep, scatter, tube, wall, offFloor, trail, sky, ground, plant, plants, motes, drift, loaded, height: null,
     ahead: plan.ahead || 60, behind: plan.behind || 12, reach: plan.reach || 11,
+    calm: { k: 0, was: 0, from: 0, to: 0 },        // ליד תחנת לימוד מפנים את מה שצף בדרך
     flip(side) { branch.scale.x = side; other.scale.x = -side; }
   };
   api.tick = (t, dt, s, cam) => { for (const m of mixers) { let o = m.w, on = true; while (o) { if (!o.visible) { on = false; break; } o = o.parent; } if (on && abs((m.w.userData.from ?? s) - s) < 30) { m.undo(); m.mixer.update(dt); m.apply(); } } for (const f of ticks) f(t, dt, s, cam); };

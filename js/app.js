@@ -32,7 +32,7 @@
 
   function enter() {
     const w = current;
-    $('world').style.setProperty('--color', w.color);
+    $('world').style.setProperty('--color', w.color); $('world').style.setProperty('--tint', w.tint);
     $('world-name').textContent = w.name; $('world-name').classList.toggle('long', w.name.length > 20);
     show('world'); remember('replaceState', 'world');
     shown = ',';
@@ -53,7 +53,7 @@
   /* אישור התנועה מבוקש מיד אחרי הלחיצה, כי אייפון מרשה לבקש אותו רק אז. בינתיים העולם נבנה */
   async function startWalking(w) {
     guide();
-    Steps.start(n => { if (!Card.shown) Trail.step(n); }, Trail.gazeAt, Trail.lift).then(works => Log.add('motion: ' + works));
+    Steps.start(n => { if (!Card.shown && !Station.open && !Station.busy) Trail.step(n); }, Trail.gazeAt, Trail.lift).then(works => Log.add('motion: ' + works));
     state('בונים את העולם'); $('notice').hidden = true; $('opening').hidden = false; $('bar').style.width = '4%';
     try {
       const open = await Engine.start(w, news, k => { if (current === w) $('bar').style.width = 4 + k * 96 + '%'; });
@@ -79,9 +79,9 @@
   function label() { $('go').textContent = Trail.walking ? 'לעצור' : ended ? 'מסע מההתחלה' : 'ללכת קדימה'; $('go').classList.toggle('on', Trail.walking); }
 
   /* מה קורה על השביל: עברנו אלמנט, הגענו לפיצול או לסוף. הכפתורים נדלקים רק לפני פיצול */
-  function news({ fork, both, turn, aside, end, fresh, seen, total }) {
+  function news({ gate, fork, both, turn, aside, end }) {
     if ($('ahead').hidden === aside) $('ahead').hidden = !aside;
-    $('done').firstElementChild.style.width = seen / total * 100 + '%';
+    Station.arrive(gate);
     const now = [fork, both, turn].join();
     if (now !== shown) {
       shown = now;
@@ -93,7 +93,7 @@
   }
 
   /* שורת המצב בתחתית המסך. לחיצה פותחת את היומן */
-  const VERSION = 21;
+  const VERSION = 22;
   const state = text => { $('state').textContent = `גרסה ${VERSION} · ${text}`; Log.add('state: ' + text); };
 
   function home() {
@@ -124,12 +124,13 @@
     if (!held) return;
     if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap = null;
     const k = 1.2 / sky.clientHeight;
+    if (Station.open) { Station.spin((e.clientX - held.x) * k); held = { x: e.clientX, y: e.clientY }; return; }        // בתוך תחנה הגרירה מסובבת את הדגם
     Trail.dragBy((e.clientX - held.x) * k, (e.clientY - held.y) * k);
     held = { x: e.clientX, y: e.clientY };
   });
   /* לחיצה קצרה בלי גרירה היא בחירה באלמנט. החלון עוצר את ההליכה, וכפתור "חזרה" של הטלפון סוגר אותו */
   sky.addEventListener('pointerup', e => {
-    const box = sky.getBoundingClientRect(), kind = tap && e.timeStamp - tap.at < 600 && Engine.pick(e.clientX - box.left, e.clientY - box.top);
+    const box = sky.getBoundingClientRect(), kind = tap && Station.held < 0 && e.timeStamp - tap.at < 600 && Engine.pick(e.clientX - box.left, e.clientY - box.top);
     tap = null;
     if (kind) setTimeout(() => openCard(kind));        // אחרי שהלחיצה נגמרה, כדי שלא תיפול על החלון
   });
@@ -138,6 +139,9 @@
     walk(false);
     if (depth && remember('pushState', 'card')) depth = 2;
   }
+  /* תחנות הלימוד: כניסה היא עוד שלב בהיסטוריה, כדי שכפתור "חזרה" של הטלפון יוציא מהתחנה ולא מהעולם */
+  Station.on({ walk: () => walk(true), opened() { if (depth && remember('pushState', 'station')) depth = 2; }, closed() { if (depth === 2) { depth = 1; skip = true; history.back(); } }, back: () => Station.leave() });
+  let skip = false;
   const closeCard = () => { if (depth === 2) history.back(); else Card.close(); };
   $('card-close').onclick = closeCard;
   $('card').onclick = e => { if (e.target === $('card')) closeCard(); };
@@ -146,11 +150,12 @@
   $('left').onclick = () => Engine.choose(-1);
   $('tags').onclick = e => { const b = e.target.closest('.tag'); if (b) openCard(b.dataset.kind); };
   document.querySelectorAll('[data-back]').forEach(b => { b.onclick = back; });
-  addEventListener('popstate', () => { if (Card.shown) { Card.close(); if (depth === 2) depth = 1; } else if (current) home(); });        // כפתור "חזרה" של הטלפון
+  addEventListener('popstate', () => { if (skip) { skip = false; return; } if (Station.open) { if (depth === 2) depth = 1; Station.leave(); return; } if (Card.shown) { Card.close(); if (depth === 2) depth = 1; } else if (current) home(); });        // כפתור "חזרה" של הטלפון
   addEventListener('pagehide', () => { if (current) home(); });        // סגירת הדף עוצרת את העולם
   addEventListener('keydown', e => {
     if (!current) return;
     if (Card.shown) { if (e.key === 'Escape') closeCard(); return; }
+    if (Station.open) { if (e.key === 'Escape') Station.leave(); if (e.key === 'ArrowLeft') Station.forward(); if (e.key === 'ArrowRight') Station.previous(); return; }
     if (e.key === 'Escape') { back(); return; }
     if (document.body.dataset.screen !== 'world') return;
     if (e.key === 'ArrowUp') walk(true);

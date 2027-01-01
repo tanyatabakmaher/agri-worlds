@@ -40,10 +40,11 @@ const Engine = (() => {
     stop(); const mine = ++ticket; news = onNews; world = w; sent = '';
     if (!renderer) setup();
     const plan = WORLD3D[w.id];
-    let done = 0; const list = [...new Set(plan.models || [])];
+    let done = 0; const list = [...new Set([...(plan.models || []), ...(plan.stage || [])])];
     const loaded = {};
     await Promise.all(list.map(async n => { try { loaded[n] = await model(n); } catch (e) { Log.add('model ' + n + ': ' + e.message); } progress(++done / (list.length + 1)); }));
     if (mine !== ticket) return false;
+    try { await document.fonts.load('40px "Suez One"', 'תחנה 1'); } catch {}        // הגופן מצויר על השלטים של התחנות
     await new Promise(r => setTimeout(r, 30));
     if (mine !== ticket) return false;
     Trail.load(plan);
@@ -54,7 +55,7 @@ const Engine = (() => {
     Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 70 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05;
     K = Kit({ scene, loaded, uniforms, world: w, plan });
     sky = plan.inside ? null : K.sky();
-    plan.build(K); K.packAll();
+    plan.build(K); Station.build(K, w); K.packAll();
     zones = plan.zones.map(z => ({ ...z, fog: new T.Color(z.fog), top: new T.Color(z.top || z.fog), low: new T.Color(z.low || z.fog), sky: new T.Color(z.sky || '#ffffff'), ground: new T.Color(z.ground || '#665544'), sunColor: new T.Color(z.sunColor || '#fff3dc'), headColor: new T.Color(z.headColor || '#fff2e6') }));
     makeTags(w); seen = 0;
     size(); Trail.update(0); light(); cull(true);
@@ -66,7 +67,7 @@ const Engine = (() => {
   }
 
   function stop() {
-    ticket++; cancelAnimationFrame(raf); $('tags').replaceChildren(); tags = [];
+    ticket++; cancelAnimationFrame(raf); $('tags').replaceChildren(); tags = []; Station.stop();
     if (scene) { scene.traverse(o => { if (o.geometry && !o.userData.model) o.geometry.dispose(); }); scene = null; }
     K = null; world = null;
   }
@@ -112,7 +113,7 @@ const Engine = (() => {
     const live = [];
     for (const t of tags) {
       const d = t.s - Trail.s;
-      let show = d > -1.2 && d < K.reach;
+      let show = d > -1.2 && d < K.reach && !Station.hides(t.s);
       if (show) { spot(t, p3).project(camera); show = p3.z < 1 && Math.abs(p3.x) < 1.25 && Math.abs(p3.y) < 1.3; }
       if (show && !t.w) { t.b.hidden = false; t.w = t.b.offsetWidth; t.h = t.b.offsetHeight; }
       if (!show) { if (!t.b.hidden) t.b.hidden = true; t.k = 0; continue; }
@@ -156,16 +157,17 @@ const Engine = (() => {
     camera.position.copy(v.position); camera.position.y += Math.sin(t * 8.2) * .022 * bob;
     camera.rotation.set(v.pitch, v.yaw, Math.sin(t * 4.1) * .004 * bob);
     camera.updateMatrixWorld();
-    light(); cull();
+    const c = $('scene'); Station.update(dt, camera, c.clientWidth, c.clientHeight);
+    light(); cull(); if (Station.open && head.intensity) head.intensity *= 1.35;
     head.position.set(0, .35, -.3).applyMatrix4(camera.matrixWorld);
     sun.target.position.copy(v.position); sun.position.copy(v.position).add(q3.set(14, 26, 10).multiplyScalar(1));
     if (sky) sky.position.copy(camera.position);
     K.tick(t, dt, Trail.s, camera);
-    renderer.render(scene, camera);
-    const c = $('scene'); placeTags(c.clientWidth, c.clientHeight);
+    if (!Engine.blind) renderer.render(scene, camera);
+    placeTags(c.clientWidth, c.clientHeight);
     let fresh = null;
     for (const g of tags) if (!g.done && g.s - Trail.s < .6) { g.done = true; seen++; fresh = g; }
-    const st = Trail.check(), key = [seen, st.fork, st.both, st.turn, st.aside, st.end, Trail.walking].join();
+    const st = Trail.check(), key = [seen, st.fork, st.both, st.turn, st.aside, st.end, st.gate, Trail.walking].join();
     if (key !== sent || fresh) { sent = key; news({ ...st, fresh, seen, total: tags.length, walking: Trail.walking }); }
   }
 
@@ -174,7 +176,7 @@ const Engine = (() => {
     const c = $('scene'), ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(x / c.clientWidth * 2 - 1, 1 - y / c.clientHeight * 2), camera);
     let best = null, score = 1;
     for (const g of tags) {
-      if (g.s - Trail.s < -2 || g.s - Trail.s > K.reach || !g.mid) continue;
+      if (g.s - Trail.s < -2 || g.s - Trail.s > K.reach || !g.mid || Station.hides(g.s)) continue;
       if (g.obj) { g.obj.updateWorldMatrix(true, false); q3.copy(g.mid).applyMatrix4(g.obj.matrixWorld); } else q3.copy(g.mid);
       const v = ray.ray.distanceToPoint(q3) / g.r; if (q3.clone().sub(camera.position).dot(ray.ray.direction) < 0) continue;
       if (v < score) { score = v; best = g.kind; }
@@ -182,7 +184,7 @@ const Engine = (() => {
     return best;
   }
   function choose(side) { if (Trail.choose(side) && K) K.flip(Trail.side); }
-  function restart() { Trail.restart(); seen = 0; for (const t of tags) t.done = false; if (K) K.flip(Trail.side); }
-  return { start, stop, pick, choose, restart, draw, fixed: false, get kit() { return K; }, get info() { return renderer && renderer.info.render; }, get tags() { return tags; }, get camera() { return camera; } };
+  function restart() { Trail.restart(); Station.reset(); seen = 0; for (const t of tags) t.done = false; if (K) K.flip(Trail.side); }
+  return { start, stop, pick, choose, restart, draw, fixed: false, blind: false, get kit() { return K; }, get info() { return renderer && renderer.info.render; }, get tags() { return tags; }, get camera() { return camera; } };
 })();
 const WORLD3D = {};

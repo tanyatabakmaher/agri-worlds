@@ -16,7 +16,9 @@ const Trail = (() => {
   let s = 0, before = 0, turn = null, route = null, walking = false, owed = 0, road = 0, slope = 0;
   /* המבט: gaze מהחיישן, drag מגרירה באצבע, zero האחיזה שנחשבת מבט קדימה */
   let gaze = null, zero = null, tilt = null, level = 0, turned = 0, raised = 0, drag = { yaw: 0, pitch: 0 };
-  const view = { position: new V(), yaw: 0, pitch: 0 };
+  const view = { position: new V(), yaw: 0, pitch: 0, base: 0 };
+  /* תחנות: מקומות שבהם השביל נעצר עד שבוחרים. aimed: נקודה שהמבט פונה אליה בזמן העצירה */
+  let halts = [], aimed = null;
 
   /* rest: כמה מטרים לפני סוף הדרך עוצרים, כדי שתמיד יהיה מה לראות קדימה.
      המסלול הוא עקומה חלקה שעוברת בנקודות. forks: { from, to, side, out } שביל צדדי שיוצא וחוזר.
@@ -27,10 +29,10 @@ const Trail = (() => {
     length = curve.getLength(); last = length - rest;
     points = curve.getSpacedPoints(Math.round(length / DS));
     forks = list; mirror = m; side = 1;
-    gaze = zero = tilt = null; restart();
+    gaze = zero = tilt = null; halts = []; aimed = null; restart();
   }
   function restart() {
-    s = before = owed = turned = raised = 0; turn = route = null; walking = false; drag = { yaw: 0, pitch: 0 };
+    s = before = owed = turned = raised = 0; turn = route = null; walking = false; drag = { yaw: 0, pitch: 0 }; for (const h of halts) h.open = false; aimed = null;
     if (gaze) zero = { ...gaze };
     look(1);
   }
@@ -54,12 +56,12 @@ const Trail = (() => {
 
   const near = a => Math.atan2(Math.sin(a), Math.cos(a));
   function look(k, quick = 1) {
-    const r = route || turn, p = at(s, r), q = at(Math.min(length + 1.6, s + 1.6), r).sub(p);
+    const r = route || turn, p = at(s, r), q = (aimed ? aimed.clone().setY(p.y) : at(Math.min(length + 1.6, s + 1.6), r)).sub(p);
     road += near(Math.atan2(-q.x, -q.z) - road) * k;
     slope += (Math.atan2(q.y, Math.hypot(q.x, q.z)) - slope) * k;
     turned += near((gaze ? gaze.yaw - zero.yaw : 0) + drag.yaw - turned) * quick;
     raised += (Math.min(1.4, Math.max(-1.2, (gaze ? gaze.pitch - zero.pitch : tilt === null ? 0 : tilt - level) + drag.pitch)) - raised) * quick;
-    view.yaw = road + turned;
+    view.yaw = road + turned; view.base = TUNE.horizon + slope * .8;
     view.pitch = Math.min(1.5, Math.max(-1.5, TUNE.horizon + slope * .8 * Math.cos(turned) + raised));
     view.position.copy(p); view.position.y += TUNE.eye;
   }
@@ -70,6 +72,7 @@ const Trail = (() => {
     if (walking) move = TUNE.speed * dt;
     else if (owed > 0) { move = Math.min(owed, Math.max(.9, owed * 2.2) * dt); owed -= move; }
     s = Math.min(last, s + move);
+    const stop = halts.find(h => !h.open && before <= h.at && s >= h.at); if (stop) { s = stop.at; walking = false; owed = 0; }
     if (s >= last) { walking = false; owed = 0; }
     for (const f of forks) if (before < f.from && s >= f.from) { route = turn === f ? f : null; turn = null; }
     if (route && s > route.to) route = null;
@@ -91,13 +94,15 @@ const Trail = (() => {
     if (f && f.side === to) turn = f;
     return false;
   }
+  const halted = () => halts.findIndex(h => !h.open && Math.abs(s - h.at) < .001);
   const check = () => ({
+    gate: halted(),
     fork: ahead() && ahead().side, both: atMirror(), turn: atMirror() ? side : turn && turn.side,
     aside: Math.abs(near(turned)) > .9 || Math.abs(raised) > .75, end: s >= last - .05
   });
 
   const step = n => { if (!walking) owed = Math.min(owed + n * TUNE.step, 1.6); };
-  const walk = on => { walking = on && s < last; if (!on) owed = 0; };
+  const walk = on => { walking = on && s < last && halted() < 0; if (!on) owed = 0; };
   const lift = angle => { if (tilt === null) level = angle; tilt = angle; };
   const gazeAt = (yaw, up) => { if (!zero) zero = { yaw, pitch: up }; gaze = { yaw, pitch: up }; };
   const dragBy = (yaw, up) => { drag.yaw = near(drag.yaw + yaw); drag.pitch = Math.min(1.3, Math.max(-1.3, drag.pitch + up)); };
@@ -105,6 +110,7 @@ const Trail = (() => {
 
   return {
     load, restart, update, raw, frame, at, bulge, check, choose, step, walk, lift, gazeAt, dragBy, straight, view,
+    stops(list) { halts = list.map(at => ({ at, open: false })); }, pass(i) { halts[i].open = true; }, passed: i => halts[i].open, aim(p) { aimed = p; },
     jump(to) { s = before = to; route = turn = null; look(1); },
     get s() { return s; }, get length() { return length; }, get last() { return last; }, get side() { return side; }, get forks() { return forks; }, get mirror() { return mirror; },
     get walking() { return walking; }, get moving() { return walking || owed > 0; }
