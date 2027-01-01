@@ -54,7 +54,7 @@ const Engine = (() => {
     sun.castShadow = !plan.inside && quality > 1; sun.shadow.mapSize.set(1024, 1024);
     Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 70 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05;
     K = Kit({ scene, loaded, uniforms, world: w, plan });
-    sky = plan.inside ? null : K.sky();
+    sky = plan.inside && !plan.outdoor ? null : K.sky(); K.outdoor = plan.outdoor || 0;        // outdoor: עד כאן נמצאים בחוץ, ומשם בתוך הגוף
     plan.build(K); Station.build(K, w); K.packAll();
     zones = plan.zones.map(z => ({ ...z, fog: new T.Color(z.fog), top: new T.Color(z.top || z.fog), low: new T.Color(z.low || z.fog), sky: new T.Color(z.sky || '#ffffff'), ground: new T.Color(z.ground || '#665544'), sunColor: new T.Color(z.sunColor || '#fff3dc'), headColor: new T.Color(z.headColor || '#fff2e6') }));
     makeTags(w); seen = 0;
@@ -83,6 +83,7 @@ const Engine = (() => {
     c('fog', scene.fog.color); scene.fog.near = n('near', 8); scene.fog.far = n('far', 60);
     c('sky', hemi.color); c('ground', hemi.groundColor); hemi.intensity = n('hemi', 1.4);
     c('sunColor', sun.color); sun.intensity = n('sun', 2.4); c('headColor', head.color); head.intensity = n('head', 0);
+    scene.environmentIntensity = n('env', world && WORLD3D[world.id].inside ? .55 : .35);
     renderer.toneMappingExposure = n('exposure', 1);
     if (sky) { c('top', sky.material.uniforms.top.value); c('low', sky.material.uniforms.low.value); sky.material.uniforms.cloud.value = n('cloud', .5); sky.material.uniforms.night.value = n('night', 0); }
     renderer.setClearColor(c1.copy(scene.fog.color));
@@ -93,7 +94,8 @@ const Engine = (() => {
   function cull(now) {
     if (!now && Math.abs(Trail.s - culled) < .5) return;
     culled = Trail.s;
-    for (const o of K.ranged) o.visible = o.userData.to > Trail.s - K.behind && o.userData.from < Trail.s + K.ahead;
+    for (const o of K.ranged) o.visible = o.userData.to > Trail.s - K.behind && o.userData.from < (Trail.s < K.outdoor - 8 ? Math.min(Trail.s + 60, K.outdoor + 12) : Trail.s + K.ahead);
+    if (sky && K.outdoor) sky.visible = Trail.s < K.outdoor + 8;
   }
 
   /* ---------- שמות האלמנטים ---------- */

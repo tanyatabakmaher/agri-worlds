@@ -109,14 +109,14 @@ function Parts(K) {
   const lizard = (k = 1) => { const m = mat('#b58a4a', { roughness: .75 }), d = mat('#7d5a2c'), g = group(ball(1, m, 0, .13, 0, { s: [.1, .07, .26] }), ball(1, m, 0, .17, .34, { s: [.075, .055, .12] }), ball(1, m, 0, .16, .25, { s: [.065, .055, .1] }), small(.016, mat('#1c1c1c'), .055, .2, .37), small(.016, mat('#1c1c1c'), -.055, .2, .37)); const tail = []; for (let i = 0; i < 11; i++) { const b = ball(.065 * (1 - i / 12.5), m, 0, .12 - i * .008, -.24 - i * .065); tail.push(free(b)); g.add(b); } for (let i = 0; i < 7; i++) g.add(box(.14, .012, .025, d, 0, .195 - abs(i - 3) * .004, .17 - i * .06)); for (const q of [-1, 1]) for (const z of [.16, -.15]) { g.add(pipe([[q * .07, .13, z], [q * .2, .14, z + .03], [q * .22, .02, z + .07]], .022, m)); for (let i = -1; i < 2; i++) g.add(link([q * .22, .015, z + .07], [q * (.25 + .02 * (1 - abs(i))), .008, z + .1 + i * .035], .008, m)); } live(g, t => { tail.forEach((b, i) => { b.position.x = sin(t * 1.4 - i * .35) * .012 * i; }); }); g.scale.setScalar(k); return g; };
 
   /* הפה: שיניים, לשון, ענבל ושקדים. eso הוא המקום שבו מתחיל הוושט */
-  function mouth(eso, r) {
+  function mouth(eso, r, from = 0) {
     const tooth = wet('#fff6e4', { roughness: .22 }), gum = wet('#d8626a'), flesh = wet('#d9545c');
     for (const up of [-1, 1]) for (let i = 0; i < 16; i++) {
-      const u = (i - 7.5) / 7.5, a = u * 1.45, back = (1 - cos(a)) * 3.6, x = sin(a) * (up > 0 ? 1.95 : 2.05), s = 4.9 + back, big = abs(u) > .5, f = Trail.frame(s), h = big ? .34 : abs(abs(u) - .33) < .08 ? .52 : .4, y = up > 0 ? 3.5 - back * .1 : .36 + back * .05;
+      const u = (i - 7.5) / 7.5, a = u * 1.45, back = (1 - cos(a)) * 3.6, x = sin(a) * (up > 0 ? 1.95 : 2.05), s = from + 4.9 + back, big = abs(u) > .5, f = Trail.frame(s), h = big ? .34 : abs(abs(u) - .33) < .08 ? .52 : .4, y = up > 0 ? 3.5 - back * .1 : .36 + back * .05;
       const t = group(ball(1, tooth, 0, up > 0 ? -h * .6 : h * .6, 0, { s: [big ? .2 : .135, h, big ? .19 : .1] }), ball(1, gum, 0, 0, 0, { s: [.23, .2, .2] })); if (abs(u) < .14 && up < 0) t.scale.setScalar(.82);
       t.position.copy(f.p).add(new V(x, y, 0)); t.rotation.y = -a; K.add(t, s);
     }
-    for (const q of [-1, 1]) K.put(group(mesh(new T.SphereGeometry(1, 32, 20), wet('#e0606c', { roughness: .5, normalMap: K.bumps(), normalScale: new T.Vector2(1.2, 1.2) }), q * .72, -.1, 0, { s: [.86, .22, 3.1] })), 9, 0, 0, { turn: 0 });
+    for (const q of [-1, 1]) K.put(group(mesh(new T.SphereGeometry(1, 32, 20), wet('#e0606c', { roughness: .5, normalMap: K.bumps(), normalScale: new T.Vector2(1.2, 1.2) }), q * .72, -.1, 0, { s: [.86, .22, 3.1] })), from + 9, 0, 0, { turn: 0 });
     const s = eso - 2, roof = K.wall(r, s, PI / 2).p, u = new T.Group(); u.add(ball(1, flesh, 0, -.3, 0, { s: [.2, .5, .2] }), ball(.2, flesh, 0, -.72, 0)); u.position.copy(roof); K.add(u, s); live(u, t => { u.rotation.z = sin(t * 1.6) * .1; });
     for (const th of [.15, PI - .15]) { const w = K.wall(r, s - .4, th); const b = ball(1, flesh, 0, 0, 0, { s: [.36, .6, .45] }); b.position.copy(w.p); K.add(b, s); }
   }

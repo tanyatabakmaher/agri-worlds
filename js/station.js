@@ -42,9 +42,10 @@ const Station = (() => {
   }
 
   /* ---------- הבמה שבתוך התחנה ---------- */
-  function makeStage() {
+  function makeStage(outside) {
     const { mesh, group, mat } = K, gold = new T.MeshStandardMaterial({ color: '#ffc928', roughness: .28, emissive: '#ff9d00', emissiveIntensity: .42 });
     const g = group(mesh(new T.TorusGeometry(1.42, .075, 20, 100), gold, 0, 0, -.75), mesh(new T.CylinderGeometry(.86, .9, .1, 56), mat('#fbf5e6'), 0, -1, .1), mesh(new T.CylinderGeometry(.98, 1.06, 2, 56), mat('#efe6d2'), 0, -2.05, .1)), spin = new T.Group();
+    if (outside) g.add(mesh(new T.CircleGeometry(1.38, 64), new T.MeshBasicMaterial({ color: '#eef6ee', transparent: true, opacity: .86, depthWrite: false, fog: false }), 0, 0, -.77, { cast: false }));        // בחוץ יש הרבה פרטים ברקע, ומסתירים אותם מאחורי הדגם
     g.add(spin); g.userData.spin = spin; return g;
   }
   /* תווית קטנה שתמיד פונה אלינו, לשימוש בדגמים */
@@ -59,13 +60,13 @@ const Station = (() => {
     gates = list.map((st, i) => {
       const at = Trail.frame(st.at).p, from = Trail.at(st.at - AWAY), root = new T.Group(); if (K.height) at.y = K.height(at.x, at.z);
       root.position.copy(at); root.rotation.y = atan2(from.x - at.x, from.z - at.z);
-      const g = makeGate(st, i, light, book), stage = makeStage(); stage.visible = false; stage.position.y = MID; K.free(stage); root.add(g.ring, stage); K.add(root, st.at);
+      const g = makeGate(st, i, light, book), stage = makeStage(st.at < K.outdoor); stage.visible = false; stage.position.y = MID; K.free(stage); root.add(g.ring, stage); K.add(root, st.at);
       const own = new Set([...K.elements.values()].map(e => e.obj));
       for (let n = K.ranged.length; n--;) { const o = K.ranged[n], a = o.userData.from; if (o === root || own.has(o) || o.isInstancedMesh || a !== o.userData.to || a < st.at - AWAY || a > st.at + 2) continue; if (Math.hypot(o.position.x - at.x, o.position.z - at.z) < 2.3) { o.removeFromParent(); K.ranged.splice(n, 1); } }
       return { ...g, st, i, root, stage, models: {}, done: false };
     });
     Trail.stops(gates.map(g => g.st.at - AWAY));
-    const marks = $('marks');
+    const marks = $('marks'); marks.className = list.length > 7 ? 'many' : '';
     marks.replaceChildren(...gates.map(g => { const b = document.createElement('b'); b.textContent = g.i + 1; b.style.right = (g.st.at - AWAY) / Trail.last * 100 + '%'; return b; }));
     K.each(t => { for (const g of gates) if (g.root.visible && g.glow.visible) { g.disc.rotation.z = -t * .5; g.page.position.y = 1.27 + sin(t * 1.8) * .025; } });
   }

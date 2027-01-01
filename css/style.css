@@ -127,6 +127,8 @@ body[data-screen=world]{overflow:hidden}
 /* ---- תחנות הלימוד ---- */
 #marks b{position:absolute;top:50%;width:24px;height:24px;border-radius:50%;transform:translate(50%,-50%);background:#fff;border:3px solid var(--color);color:var(--color);font:800 13px/18px Assistant,Arial,sans-serif;text-align:center}
 #marks b.done{background:#ffd84a}
+#st-more{white-space:nowrap;flex:none}
+#marks.many b{width:13px;height:13px;border-width:2px;font-size:0}#marks.many b.done{background:#ffd84a}
 #world[data-mode=gate] :is(#controls,#walk,#done,#state,#ahead,#tags),#world:is([data-mode=station],[data-mode=enter]) :is(#controls,#walk,#done,#state,#ahead,#tags),#world:is([data-mode=station],[data-mode=enter])>.bar{visibility:hidden}
 .panel{position:absolute;inset:auto 12px calc(14px + var(--bottom));max-width:520px;margin-inline:auto;background:#fff;border-radius:26px;padding:16px 18px;box-shadow:0 6px 24px #0006}
 .panel[hidden],#station[hidden],#flash[hidden]{display:none}
