@@ -1,14 +1,6 @@
 /* מעבר בין המסכים: עולמות ← מסך קצר ← בתוך העולם */
 {
   const $ = id => document.getElementById(id);
-  const MESSAGES = {
-    denied: 'אין אישור להשתמש במצלמה, אז העולם נפתח על רקע מאויר. כדי לראות אותו סביבכם, אשרו את המצלמה בהגדרות האתר בדפדפן ונסו שוב.',
-    missing: 'לא נמצאה מצלמה במכשיר, אז העולם נפתח על רקע מאויר.',
-    busy: 'המצלמה תפוסה כרגע. סגרו אפליקציות אחרות שמשתמשות בה ונסו שוב.',
-    unsupported: 'הדפדפן הזה לא מאפשר לפתוח מצלמה. פתחו את הקישור ב-Safari או ב-Chrome.',
-    lost: 'המצלמה נכבתה, אז העולם עבר לרקע מאויר.',
-    unknown: 'המצלמה לא נפתחה, אז העולם עבר לרקע מאויר.'
-  };
   let current = null, hint = '', hintTimer = 0, depth = 0, scroll = 0;
 
   $('worlds').append(...WORLDS.map(w => {
@@ -41,10 +33,11 @@
   function enter() {
     const w = current;
     $('world').style.setProperty('--color', w.color);
-    $('backdrop').src = w.backdrop; $('world-name').textContent = w.name;
+    $('world-name').textContent = w.name; $('world-name').classList.toggle('long', w.name.length > 20);
     show('world'); remember('replaceState', 'world');
     shown = ',';
-    Overlay.start(w, news); walk(false);
+    for (const id of ['right', 'left']) $(id).hidden = !(WORLD3D[w.id].forks || WORLD3D[w.id].mirror);
+    $('go').textContent = 'ללכת קדימה'; $('go').classList.remove('on');
     $('world-name').focus({ preventScroll: true });
     startWalking(w);
   }
@@ -57,70 +50,55 @@
     if (time) hintTimer = setTimeout(() => say(hint), time);
   }
 
-  /* קודם אישור התנועה ורק אחריו המצלמה, כי אייפון מבקש אותו רק מיד אחרי לחיצה */
+  /* אישור התנועה מבוקש מיד אחרי הלחיצה, כי אייפון מרשה לבקש אותו רק אז. בינתיים העולם נבנה */
   async function startWalking(w) {
     guide();
-    const asks = typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission;
-    const sensor = Steps.start(n => { if (!Card.shown) Trail.step(n); }, Trail.gazeAt, Trail.lift);
-    sensor.then(works => Log.add('motion: ' + works));
-    if (asks) { await Promise.race([sensor, granted()]); if (current !== w) return; }
-    openCamera();
+    Steps.start(n => { if (!Card.shown) Trail.step(n); }, Trail.gazeAt, Trail.lift).then(works => Log.add('motion: ' + works));
+    state('בונים את העולם'); $('notice').hidden = true; $('opening').hidden = false; $('bar').style.width = '4%';
+    try {
+      const open = await Engine.start(w, news, k => { if (current === w) $('bar').style.width = 4 + k * 96 + '%'; });
+      if (!open || current !== w) return;
+      state('העולם פועל');
+    } catch (e) {
+      if (current !== w) return;
+      Log.add('engine: ' + e.message); state('העולם לא נפתח');
+      $('notice-text').textContent = 'העולם לא נפתח בדפדפן הזה. נסו לעדכן את הדפדפן, או לפתוח את הקישור ב-Chrome או ב-Safari.'; $('notice').hidden = false;
+    }
+    $('opening').hidden = true;
   }
-  const granted = () => new Promise(done => addEventListener('devicemotion', done, { once: true }));
   const guide = () => say('הסתכלו סביב, לכו קדימה ולחצו על אלמנטים');
 
   /* ---------- הכפתורים ---------- */
   const SIDE = { 1: 'ימינה', '-1': 'שמאלה' };
   let shown = ',';
-  function walk(on) { Trail.walk(on); $('go').textContent = on ? 'לעצור' : 'ללכת קדימה'; $('go').classList.toggle('on', on); }
+  let ended = false;
+  function walk(on) {
+    if (on && ended) { Engine.restart(); ended = false; say(hint); }
+    Trail.walk(on); label();
+  }
+  function label() { $('go').textContent = Trail.walking ? 'לעצור' : ended ? 'מסע מההתחלה' : 'ללכת קדימה'; $('go').classList.toggle('on', Trail.walking); }
 
-  /* מה קורה על השביל: הגענו לתחנה, או שיש פיצול לפנינו. הכפתורים נדלקים רק לפני פיצול, לצד שאליו הוא פונה */
-  function news({ reached, fork, turn, aside, visited, total }) {
+  /* מה קורה על השביל: עברנו אלמנט, הגענו לפיצול או לסוף. הכפתורים נדלקים רק לפני פיצול */
+  function news({ fork, both, turn, aside, end, fresh, seen, total }) {
     if ($('ahead').hidden === aside) $('ahead').hidden = !aside;
-    const now = [fork, turn].join();
+    $('done').firstElementChild.style.width = seen / total * 100 + '%';
+    const now = [fork, both, turn].join();
     if (now !== shown) {
       shown = now;
-      for (const [id, side] of [['right', 1], ['left', -1]]) {
-        $(id).disabled = fork !== side && turn !== side;
-        $(id).setAttribute('aria-pressed', turn === side);
-      }
-      say(fork ? `פיצול לפנינו: ${SIDE[fork]}, או להמשיך בשביל` : turn ? `פונים ${SIDE[turn]}` : '');
+      for (const [id, side] of [['right', 1], ['left', -1]]) { $(id).disabled = !both && fork !== side && turn !== side; $(id).setAttribute('aria-pressed', turn === side); }
+      if (both) say(`${WORLD3D[current.id].mirror.ask} ממשיכים ${SIDE[turn]}`); else if (fork) say(turn ? `פונים ${SIDE[turn]}` : `פיצול לפנינו: ${SIDE[fork]}, או להמשיך בשביל`); else guide();
     }
-    if (reached) say(visited === total ? `ביקרתם בכל ${total} התחנות!` : `תחנה ${reached.id}. ביקרתם ב-${visited} מתוך ${total}`, 2800);
+    if (end !== ended) { ended = end; if (end) say('סוף המסע! אפשר לצאת אליו שוב מההתחלה'); }
+    label();
   }
 
   /* שורת המצב בתחתית המסך. לחיצה פותחת את היומן */
-  const VERSION = 20;
+  const VERSION = 21;
   const state = text => { $('state').textContent = `גרסה ${VERSION} · ${text}`; Log.add('state: ' + text); };
-
-  /* הרקע הוא תמיד המצלמה. הרקע המאויר מופיע רק כשאי אפשר לפתוח אותה */
-  let reopened = 0;
-  async function openCamera() {
-    const w = current;
-    state('פותחים מצלמה');
-    $('notice').hidden = true; $('opening').hidden = false; $('retry').disabled = true;
-    const result = await Camera.open(cameraLost);
-    if (result === 'cancelled' || current !== w) return;
-    $('opening').hidden = true;
-    if (result !== 'open') { fallback(result); return; }
-    $('world').classList.add('live'); state('מצלמה פועלת');
-  }
-  function cameraLost() {
-    if (!current) return;
-    if (reopened++ < 3) openCamera(); else fallback('lost');
-  }
-  function fallback(why) {
-    $('world').classList.remove('live');
-    state('בלי מצלמה');
-    $('opening').hidden = true;
-    $('notice-text').textContent = MESSAGES[why] || MESSAGES.unknown;
-    $('notice').hidden = false; $('retry').disabled = false;
-  }
 
   function home() {
     Card.close();
-    Camera.close(); Steps.stop(); Overlay.stop(); say(''); reopened = 0; $('log').hidden = true;
-    $('world').classList.remove('live');
+    Engine.stop(); Steps.stop(); say(''); ended = false; $('log').hidden = true; $('opening').hidden = true; $('notice').hidden = true;
     const from = current; current = null; depth = 0;
     show('home');
     window.scrollTo(0, scroll);
@@ -133,13 +111,12 @@
   }
 
   $('enter').onclick = enter;
-  $('retry').onclick = () => { reopened = 0; openCamera(); };
   $('state').onclick = () => { $('log').textContent = Log.text(); $('log').hidden = !$('log').hidden; };
   $('go').onclick = () => walk(!Trail.walking);
   $('ahead').onclick = Trail.straight;
   /* גרירה באצבע או בעכבר מזיזה את המבט, גם כשאין חיישן */
   let held = null, tap = null;
-  const sky = $('stations');
+  const sky = $('scene');
   sky.addEventListener('pointerdown', e => {
     if (e.target !== sky) return;
     held = { x: e.clientX, y: e.clientY }; tap = { x: e.clientX, y: e.clientY, at: e.timeStamp }; try { sky.setPointerCapture(e.pointerId); } catch {} });
@@ -152,7 +129,7 @@
   });
   /* לחיצה קצרה בלי גרירה היא בחירה באלמנט. החלון עוצר את ההליכה, וכפתור "חזרה" של הטלפון סוגר אותו */
   sky.addEventListener('pointerup', e => {
-    const box = sky.getBoundingClientRect(), kind = tap && e.timeStamp - tap.at < 600 && Overlay.pick(e.clientX - box.left, e.clientY - box.top);
+    const box = sky.getBoundingClientRect(), kind = tap && e.timeStamp - tap.at < 600 && Engine.pick(e.clientX - box.left, e.clientY - box.top);
     tap = null;
     if (kind) setTimeout(() => openCard(kind));        // אחרי שהלחיצה נגמרה, כדי שלא תיפול על החלון
   });
@@ -165,11 +142,12 @@
   $('card-close').onclick = closeCard;
   $('card').onclick = e => { if (e.target === $('card')) closeCard(); };
   for (const end of ['pointerup', 'pointercancel']) sky.addEventListener(end, () => { held = null; });
-  $('right').onclick = () => Trail.choose(1);
-  $('left').onclick = () => Trail.choose(-1);
+  $('right').onclick = () => Engine.choose(1);
+  $('left').onclick = () => Engine.choose(-1);
+  $('tags').onclick = e => { const b = e.target.closest('.tag'); if (b) openCard(b.dataset.kind); };
   document.querySelectorAll('[data-back]').forEach(b => { b.onclick = back; });
   addEventListener('popstate', () => { if (Card.shown) { Card.close(); if (depth === 2) depth = 1; } else if (current) home(); });        // כפתור "חזרה" של הטלפון
-  addEventListener('pagehide', () => { if (current) home(); });        // סגירת הדף מכבה את המצלמה
+  addEventListener('pagehide', () => { if (current) home(); });        // סגירת הדף עוצרת את העולם
   addEventListener('keydown', e => {
     if (!current) return;
     if (Card.shown) { if (e.key === 'Escape') closeCard(); return; }
@@ -177,8 +155,8 @@
     if (document.body.dataset.screen !== 'world') return;
     if (e.key === 'ArrowUp') walk(true);
     if (e.key === 'ArrowDown') walk(false);
-    if (e.key === 'ArrowRight') Trail.choose(1);
-    if (e.key === 'ArrowLeft') Trail.choose(-1);
+    if (e.key === 'ArrowRight') Engine.choose(1);
+    if (e.key === 'ArrowLeft') Engine.choose(-1);
   });
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   show('home');

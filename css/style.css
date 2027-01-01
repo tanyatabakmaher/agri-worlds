@@ -58,19 +58,8 @@ svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-l
 /* ---- בתוך העולם ---- */
 body[data-screen=world]{overflow:hidden}
 #world{touch-action:none;position:fixed;inset:0;overflow:hidden;overflow:clip;background:var(--color);user-select:none;-webkit-user-select:none}
-#backdrop,#video,#tint,#overlay{position:absolute;inset:0;width:100%;height:100%}
-#backdrop,#video{object-fit:cover}
-#video{opacity:0;transition:opacity .5s}
-.live #video{opacity:1}
-#tint{opacity:.3;background:radial-gradient(ellipse at 50% 45%,transparent 45%,var(--color) 125%)}
 .bar{position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(14px + var(--top)) 16px 0}
 .bar h2{font-size:21px;color:#fff;background:var(--color);padding:9px 16px 10px;border-radius:18px;text-align:center}
-#stations{position:absolute;inset:0;overflow:clip;direction:ltr;isolation:isolate}
-.station{position:absolute;left:0;top:0;will-change:transform;width:72px;height:72px;margin:-36px;padding:0;background:none;border-radius:50%;display:grid;place-items:center}
-.station i{position:relative;width:var(--size);height:var(--size);border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff 22%,var(--glow) 75%);border:3px solid #fff;box-shadow:0 2px 6px #0006}
-.station i::before,.station i::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:3px solid var(--glow);animation:ring 2.4s var(--wait) infinite ease-out}
-.station i::before{border:0;inset:-90%;background:radial-gradient(circle,var(--glow),transparent 65%);opacity:.6;animation:pulse 2.4s var(--wait) infinite ease-in-out;z-index:-1}
-.station i{isolation:isolate}
 .soon{position:absolute;bottom:62px;background:#fff;color:var(--ink);font:400 20px/1 "Suez One",serif;padding:11px 18px 12px;border-radius:16px;box-shadow:0 4px 12px #0005;white-space:nowrap}
 .soon:empty{display:none}
 .soon::after{content:"";position:absolute;left:50%;bottom:-6px;width:14px;height:14px;margin-left:-7px;background:#fff;transform:rotate(45deg)}
@@ -80,13 +69,10 @@ body[data-screen=world]{overflow:hidden}
 #notice .primary{min-height:48px;padding:0 16px;font-size:18px;border-radius:14px;flex:none;box-shadow:none}
 @keyframes ring{from{transform:scale(1);opacity:1}to{transform:scale(2.3);opacity:0}}
 @keyframes pulse{50%{transform:scale(1.2);opacity:.85}}
-@media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}.station i::after{display:none}}
-@media(max-width:400px){.bar h2{font-size:18px}.back{padding-inline:8px 14px;font-size:16px}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
+@media(max-width:400px){.bar h2{font-size:18px}.bar h2.long{font-size:15px;padding-inline:12px}.back{padding-inline:8px 14px;font-size:16px}}
 #state{position:absolute;left:10px;bottom:calc(6px + var(--bottom));min-height:32px;padding:4px 10px;border-radius:12px;background:#0007;color:#fff;font-size:12px}
 #log{position:absolute;inset:calc(130px + var(--top)) 12px auto;max-height:55%;overflow:auto;margin:0;padding:12px;border-radius:14px;background:#000c;color:#fff;font:12px/1.5 monospace;white-space:pre-wrap;user-select:text;-webkit-user-select:text;touch-action:pan-y}
-.station i{display:grid;place-items:center;font:400 calc(var(--size)*.5)/1 "Suez One",serif;color:#17352c}
-.station.visited i{background:#fff;border-color:var(--glow)}
-.station.visited i::after{display:none}
 #controls{position:absolute;inset:auto 12px calc(42px + var(--bottom));max-width:480px;margin-inline:auto;display:flex;gap:8px}
 #controls button{flex:1;min-height:60px;border-radius:20px;background:#fff;color:var(--ink);font:400 19px/1.1 "Suez One",serif;box-shadow:0 3px 10px #0004;transition:background .2s,opacity .2s}
 #controls #go{flex:1.5;background:var(--color);color:#fff;border:2px solid #fff}
@@ -96,7 +82,6 @@ body[data-screen=world]{overflow:hidden}
 #controls button[aria-pressed=true]{outline:3px solid #fff}
 #ahead{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(114px + var(--bottom));min-height:44px;padding:8px 20px;border-radius:22px;background:#fff;color:var(--color);font:400 17px/1.1 "Suez One",serif;box-shadow:0 3px 10px #0004}
 #ahead[hidden]{display:none}
-#stations{cursor:grab}
 
 /* ---- חלון ההסבר על אלמנט ---- */
 #card{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end;justify-content:center;background:#0b1f1a80}
@@ -122,3 +107,19 @@ body[data-screen=world]{overflow:hidden}
 #card .tip{font-size:14.5px;text-align:center;margin-top:10px}
 @keyframes rise{from{transform:translateY(60px);opacity:0}}
 @media(min-width:640px){#card{align-items:center}#card article{border-radius:28px}}
+
+/* ---- העולם התלת-ממדי ---- */
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#tags{position:absolute;inset:0;overflow:clip;direction:ltr;pointer-events:none}
+.tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:8px;direction:rtl;min-height:46px;padding:4px 5px 4px 15px;border-radius:24px;background:#fffffff2;color:var(--ink);font:400 17px/1.1 "Suez One",serif;white-space:nowrap;box-shadow:0 3px 12px #0006;will-change:transform,opacity;border:2px solid var(--color)}
+.tag img{width:36px;height:36px;padding:3px;border-radius:50%;background:var(--tint);flex:none}
+.tag::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:var(--color)}
+#opening p{text-align:center;font-weight:700}
+#opening i{display:block;height:10px;margin-top:10px;border-radius:5px;background:#17352c22;overflow:hidden}
+#opening b{display:block;height:100%;width:0;border-radius:5px;background:var(--color);transition:width .2s}
+#done{position:absolute;inset:auto 16px calc(110px + var(--bottom));height:7px;max-width:472px;margin-inline:auto;border-radius:4px;background:#0006}
+#done i{display:block;height:100%;width:0;border-radius:4px;background:#ffd84a;transition:width .4s}
+#ahead{bottom:calc(126px + var(--bottom))}
+
+#home footer{text-align:center;padding:18px 0 8px}
+#home footer a{color:#fff;font-size:14px;display:inline-block;padding:10px 14px}
